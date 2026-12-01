@@ -244,7 +244,7 @@
       const data = await api("/api/admin/status");
       $("ip").textContent = data.ip || "inconnue";
       $("allowed").textContent = data.allowed_ips.length ? data.allowed_ips.join(", ") : "aucune";
-      $("who").textContent = "IP " + (data.ip || "?") + (data.is_admin ? " · autorisée" : " · non autorisée");
+      $("who").textContent = (data.is_admin ? "Accès admin ouvert" : "Accès admin fermé") + " · IP " + (data.ip || "?");
     } catch (_) {}
   }
 

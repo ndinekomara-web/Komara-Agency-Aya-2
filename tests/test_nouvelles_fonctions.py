@@ -23,11 +23,19 @@ def say(text, session="fn"):
     return client.post("/api/chat", json={"message": text, "session_id": session}).json()["reply"]
 
 
-def test_aucune_vente_directe_par_defaut():
-    assert sales_guard.mode() == "devis"
-    reply = say("je veux commander le pack", "vente-1").lower()
+def test_ventes_ouvertes_et_paiement_suspendu():
+    """Ventes actives par défaut, paiement en ligne toujours suspendu."""
+    assert sales_guard.mode() == "direct"
+    assert sales_guard.ventes_directes() is True
+    assert sales_guard.paiement_en_ligne() is False
+    reply = say("je veux payer maintenant par carte bancaire", "vente-1").lower()
+    assert "suspendu" in reply and "ndine" in reply
+
+
+def test_mode_devis_renvoie_vers_ndine(monkeypatch):
+    monkeypatch.setenv("SALES_MODE", "devis")
+    reply = say("je veux commander le pack", "vente-2").lower()
     assert "ndine" in reply
-    assert "aucun paiement" in reply or "aucun paiement ici" in reply
 
 
 def test_alerte_immediate_a_la_capture_du_numero():

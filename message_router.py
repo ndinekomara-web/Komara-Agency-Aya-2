@@ -231,11 +231,18 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         return reply(tracking.reponse(ref, profile.get("phone", "")))
 
     # 4b. Mode devis : aucune vente directe, aucune prise de commande.
+    # 3d-bis. Paiement en ligne suspendu : on n'encaisse rien, on renvoie à Ndine.
+    if not sales_guard.paiement_en_ligne() and sales_guard.is_payment(text):
+        chat_store.add_alert("paiement", "Demande de paiement en ligne",
+                             f"Session {chat_id} : {user_text[:120]}")
+        return reply(sales_guard.payment_reply(profile, lang))
+
+    # 3d-ter. Mode devis seulement (optionnel) : aucune vente, tout part à Ndine.
     if not sales_guard.ventes_directes() and sales_guard.is_purchase(text):
         return reply(sales_guard.redirect_reply(profile, lang))
 
     # 3e. Hors horaires (08h-23h) : on note, on ne prend aucune commande.
-    if not sales_guard.ventes_directes() and not opening_hours.is_open() and _est_demande_commerciale(user_text):
+    if not opening_hours.is_open() and _est_demande_commerciale(user_text):
         profil_service = (profile or {}).get("service", "")
         chat_store.add_alert("hors_horaires", f"Demande hors horaires : {user_text[:80]}",
                              f"Service : {profil_service or 'à préciser'}")

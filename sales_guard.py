@@ -1,7 +1,8 @@
-"""Mode « devis seulement » : Aya ne vend rien, toute commande part vers Ndine.
+"""Ventes OUVERTES, paiement en ligne SUSPENDU.
 
-Activable par variable : SALES_MODE=devis (défaut) ou SALES_MODE=direct.
-Aucun paiement en ligne n'est proposé, quel que soit le mode.
+SALES_MODE=direct (défaut) : Aya vend normalement, le parcours de commande existe.
+SALES_MODE=devis : aucune vente, toute commande part vers Ndine.
+Dans les deux cas, aucun paiement en ligne n'est encaissé : PAYMENT_ENABLED=0.
 """
 from __future__ import annotations
 
@@ -21,11 +22,38 @@ _ACHAT = re.compile(
 
 
 def mode() -> str:
-    return (os.getenv("SALES_MODE", "devis") or "devis").strip().lower()
+    return (os.getenv("SALES_MODE", "direct") or "direct").strip().lower()
 
 
 def ventes_directes() -> bool:
     return mode() == "direct"
+
+
+_PAIEMENT = re.compile(
+    r"\b(payer|paiement|paie|acompte|carte\s+bancaire|stripe|paypal|r[ée]gler\s+maintenant|"
+    r"je\s+paie\s+maintenant|paiement\s+en\s+ligne|virement\s+maintenant)\b",
+    re.IGNORECASE,
+)
+
+
+def paiement_en_ligne() -> bool:
+    """Suspendu par défaut. Une seule variable suffira le jour où il revient."""
+    return (os.getenv("PAYMENT_ENABLED", "0") or "0").strip() == "1"
+
+
+def is_payment(text: str) -> bool:
+    return bool(_PAIEMENT.search(text or ""))
+
+
+def payment_reply(profile: dict[str, Any], lang: str = "fr") -> str:
+    """Réponse quand le client veut payer : on encaisse plus tard, avec Ndine."""
+    prenom = profile.get("name", "")
+    who = f" {prenom}" if prenom else ""
+    return (
+        f"C'est noté{who} 🙌 Le paiement en ligne est suspendu pour le moment, "
+        "donc on ne règle rien ici. Ta commande est enregistrée et Ndine "
+        "t'écrit pour convenir du règlement."
+    )
 
 
 def is_purchase(text: str) -> bool:

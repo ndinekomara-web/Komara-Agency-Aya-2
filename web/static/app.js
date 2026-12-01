@@ -230,6 +230,83 @@
     els.viewer.hidden = false;
   }
 
+
+  /* ---------- accès admin : trois appuis sur l'avatar ---------- */
+  let appuisAdmin = 0;
+  let minuterieAdmin = null;
+
+  function demanderCodeAdmin() {
+    if (document.getElementById("pin-admin")) return;
+    const boite = document.createElement("div");
+    boite.id = "pin-admin";
+    boite.style.cssText =
+      "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);display:flex;" +
+      "align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(6px)";
+    boite.innerHTML =
+      '<div style="background:#15161a;border:1px solid #2c2e35;border-radius:18px;padding:22px;' +
+      'width:100%;max-width:330px;color:#f2efe6;font-family:inherit">' +
+      '<h3 style="margin:0 0 6px;font-size:17px">Accès administrateur</h3>' +
+      '<p style="margin:0 0 14px;font-size:13px;color:#a8a49b">Entre ton code pour ouvrir l\'espace admin.</p>' +
+      '<input id="pin-admin-input" type="password" inputmode="numeric" autocomplete="off" ' +
+      'placeholder="Code" style="width:100%;padding:13px;border-radius:12px;border:1px solid #33353d;' +
+      'background:#0f1013;color:#fff;font-size:17px;letter-spacing:3px;text-align:center" />' +
+      '<p id="pin-admin-erreur" style="margin:10px 0 0;font-size:13px;color:#ff6b6b;min-height:16px"></p>' +
+      '<div style="display:flex;gap:10px;margin-top:12px">' +
+      '<button id="pin-admin-annuler" type="button" style="flex:1;padding:12px;border-radius:12px;' +
+      'border:1px solid #33353d;background:transparent;color:#ded9cf;font-size:14px">Annuler</button>' +
+      '<button id="pin-admin-valider" type="button" style="flex:1;padding:12px;border-radius:12px;' +
+      'border:0;background:#f0c419;color:#141414;font-weight:700;font-size:14px">Entrer</button>' +
+      '</div></div>';
+    document.body.appendChild(boite);
+
+    const champ = document.getElementById("pin-admin-input");
+    const erreur = document.getElementById("pin-admin-erreur");
+    champ.focus();
+
+    const fermer = () => boite.remove();
+    const valider = async () => {
+      const pin = champ.value.trim();
+      if (!pin) { erreur.textContent = "Entre ton code."; return; }
+      try {
+        const reponse = await fetch("/api/admin/pin", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin }),
+        });
+        if (!reponse.ok) {
+          erreur.textContent = "Code incorrect.";
+          champ.value = "";
+          champ.focus();
+          return;
+        }
+        fermer();
+        window.location.href = "/admin";
+      } catch {
+        erreur.textContent = "Connexion impossible. Réessaie.";
+      }
+    };
+
+    document.getElementById("pin-admin-annuler").addEventListener("click", fermer);
+    document.getElementById("pin-admin-valider").addEventListener("click", valider);
+    champ.addEventListener("keydown", (e) => { if (e.key === "Enter") valider(); });
+    boite.addEventListener("click", (e) => { if (e.target === boite) fermer(); });
+  }
+
+  function brancherAccesAdmin() {
+    const cible = document.getElementById("welcome-logo");
+    if (!cible) return;
+    cible.addEventListener("click", () => {
+      appuisAdmin += 1;
+      clearTimeout(minuterieAdmin);
+      minuterieAdmin = setTimeout(() => { appuisAdmin = 0; }, 900);
+      if (appuisAdmin >= 3) {
+        appuisAdmin = 0;
+        demanderCodeAdmin();
+      }
+    });
+  }
+
   /* ------------------------------ envoi ------------------------------ */
   async function send(text) {
     const message = (text ?? els.input.value).trim();
@@ -306,6 +383,7 @@
     els.lang.value = config.default_language || "fr";
     applyLanguage(els.lang.value);
     await Promise.all([loadHistory(), loadGallery(), checkAdmin()]);
+    brancherAccesAdmin();
     if (!els.thread.children.length) els.welcome.hidden = false;
   }
 

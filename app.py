@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import hashlib
+import hmac
 import time
 import os
 import secrets
@@ -144,24 +146,61 @@ def admin_ips() -> list[str]:
     return [ip.strip() for ip in ADMIN_ID.replace(";", ",").split(",") if ip.strip()]
 
 
+# --------------------------------------------------------------- PIN admin
+ADMIN_PIN = os.getenv("ADMIN_PIN", "").strip()
+_ADMIN_TOKEN_TTL = 12 * 60 * 60  # 12 heures
+
+
+def _admin_sign(ts: str) -> str:
+    key = (ADMIN_PIN or "aya").encode("utf-8")
+    return hmac.new(key, f"aya-admin-{ts}".encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+
+
+def make_admin_token() -> str:
+    ts = str(int(time.time()))
+    return f"{ts}.{_admin_sign(ts)}"
+
+
+def valid_admin_token(token: str) -> bool:
+    """Jeton signé avec le PIN : aucune base, aucun redémarrage ne le casse."""
+    if not ADMIN_PIN or not token or "." not in token:
+        return False
+    ts, _, sig = token.partition(".")
+    try:
+        age = time.time() - int(ts)
+    except ValueError:
+        return False
+    if age < 0 or age > _ADMIN_TOKEN_TTL:
+        return False
+    return secrets.compare_digest(sig, _admin_sign(ts))
+
+
+def has_admin_token(request: Request) -> bool:
+    supplied = request.headers.get("x-admin-token") or request.cookies.get("aya_admin") or ""
+    return valid_admin_token(supplied)
+
+
 def is_admin(request: Request) -> bool:
     allowed = admin_ips()
     return bool(allowed) and _client_ip(request) in allowed
 
 
 def require_admin(request: Request) -> None:
-    if not admin_ips():
+    """Accès admin par PIN (3 appuis sur l'application). L'IP reste acceptée si déclarée."""
+    if has_admin_token(request):
+        if not _authorized(request):
+            raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
+        return
+    if admin_ips() and is_admin(request):
+        if not _authorized(request):
+            raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
+        return
+    if not ADMIN_PIN and not admin_ips():
         raise HTTPException(
             status_code=403,
-            detail="Administration désactivée : définissez ADMIN_ID avec votre IP.",
+            detail="Administration désactivée : définissez ADMIN_PIN dans les variables.",
         )
-    if not is_admin(request):
-        raise HTTPException(
-            status_code=403,
-            detail=f"IP non autorisée ({_client_ip(request)}). Ajoutez-la à ADMIN_ID.",
-        )
-    if not _authorized(request):
-        raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
+    raise HTTPException(status_code=403, detail="Code administrateur incorrect ou expiré.")
 
 
 def require_access(request: Request) -> None:
@@ -221,6 +260,31 @@ def health() -> dict:
         "database": db.describe(),
         "store": chat_store.stats(),
     }
+
+
+@app.post("/api/admin/pin")
+def admin_pin(payload: dict, request: Request, response: Response) -> dict:
+    """Trois appuis sur l'application -> ce code -> accès admin pour 12 heures."""
+    if not ADMIN_PIN:
+        raise HTTPException(
+            status_code=403,
+            detail="Aucun code défini : ajoutez ADMIN_PIN dans les variables.",
+        )
+    if not _authorized(request):
+        raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
+    code = str(payload.get("pin", "")).strip()
+    if not code or not secrets.compare_digest(code, ADMIN_PIN):
+        chat_store.add_alert("securite", "Code admin refusé", f"IP {_client_ip(request)}")
+        raise HTTPException(status_code=403, detail="Code incorrect.")
+    token = make_admin_token()
+    response.set_cookie(
+        "aya_admin",
+        token,
+        httponly=True,
+        samesite="lax",
+        max_age=_ADMIN_TOKEN_TTL,
+    )
+    return {"ok": True, "token": token, "expires_in": _ADMIN_TOKEN_TTL}
 
 
 @app.post("/api/login")
@@ -320,7 +384,8 @@ def admin_status(request: Request) -> dict:
     return {
         "ip": _client_ip(request),
         "allowed_ips": admin_ips(),
-        "is_admin": is_admin(request),
+        "is_admin": is_admin(request) or has_admin_token(request),
+        "pin_configured": bool(ADMIN_PIN),
         "auth_required": bool(APP_ACCESS_TOKEN),
     }
 
