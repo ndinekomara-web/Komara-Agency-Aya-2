@@ -48,6 +48,7 @@ import appointments
 import backup
 import extras
 import files_kind
+import knowledge_source
 import scheduler
 import tracking
 import utils
@@ -58,6 +59,11 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 logger = logging.getLogger("aya.web")
+
+# La couche connaissance ne touche jamais la base directement : on lui branche ici
+# la lecture des fiches ajoutées depuis /admin.
+knowledge_source.set_loader(chat_store.knowledge_entries)
+ANSWER_TIMEOUT = float(os.getenv("ANSWER_TIMEOUT", "25"))
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
@@ -254,6 +260,7 @@ def health() -> dict:
     return {
         "status": "ok",
         "app": APP_NAME,
+        "database": db.stats(),
         "auth": bool(APP_ACCESS_TOKEN),
         "rag": rag_engine.stats(),
         "version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:7],
@@ -332,9 +339,12 @@ async def chat(payload: ChatRequest) -> dict:
 
     started = time.monotonic()
     try:
-        result = await run_in_threadpool(_answer, session_id, text, is_new_session)
-    except Exception:  # pragma: no cover - garde-fou
-        logger.exception("Erreur pendant le traitement du message")
+        result = await asyncio.wait_for(
+            run_in_threadpool(_answer, session_id, text, is_new_session),
+            timeout=ANSWER_TIMEOUT,
+        )
+    except (Exception, asyncio.TimeoutError):  # pragma: no cover - garde-fou
+        logger.exception("Erreur ou dépassement pendant le traitement du message")
         lang = get_language(session_id)
         result = {
             "reply": GENERIC_MESSAGES.get(lang, GENERIC_MESSAGES["fr"])["no_understand"],

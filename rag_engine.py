@@ -15,6 +15,7 @@ donc jamais à cause d'une dépendance manquante.
 from __future__ import annotations
 
 import os
+import knowledge_source
 import re
 import threading
 import unicodedata
@@ -217,9 +218,7 @@ def _merge_admin_knowledge(cache: dict[str, list[dict]]) -> None:
     redéploiements, contrairement au disque de l'application.
     """
     try:
-        import chat_store
-
-        rows = chat_store.knowledge_entries()
+        rows = knowledge_source.entries()
     except Exception:
         return
     if not rows:

@@ -12,6 +12,7 @@ Aucun modèle, aucune API : la réponse est exactement celle écrite dans le see
 """
 from __future__ import annotations
 
+import knowledge_source
 import re
 import unicodedata
 from typing import Any
@@ -294,11 +295,10 @@ def find_admin_answer(message: str, lang: str | None = None) -> str | None:
     elle qui fait foi (livraison, horaires, conditions...).
     """
     try:
-        import chat_store
         import local_search
     except Exception:
         return None
-    rows = chat_store.knowledge_entries(lang) if lang else chat_store.knowledge_entries()
+    rows = knowledge_source.entries(lang) if lang else knowledge_source.entries()
     if not rows:
         return None
     kb = [{"questions": [row["title"]], "answer": row["content"]} for row in rows]

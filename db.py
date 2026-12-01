@@ -143,6 +143,77 @@ def _pg_connect(attempts: int = 3):
 
 
 # ---------------------------------------------------------------------------
+# Pool de connexions : indispensable au grand nombre de clients simultanés
+# ---------------------------------------------------------------------------
+_pool = None
+_pool_lock = threading.Lock()
+_sqlite_write_lock = threading.Lock()
+_local = threading.local()
+DB_POOL_MIN = int(os.getenv("DB_POOL_MIN", "1"))
+DB_POOL_MAX = int(os.getenv("DB_POOL_MAX", "20"))
+DB_WAIT_MAX = float(os.getenv("DB_WAIT_MAX", "10"))
+
+
+def _make_pool():
+    """Un seul pool partagé par tout le processus, créé à la première requête."""
+    global _pool
+    if _pool is not None:
+        return _pool
+    with _pool_lock:
+        if _pool is not None:
+            return _pool
+        from psycopg2 import pool as pgpool
+
+        try:
+            _pool = pgpool.ThreadedConnectionPool(DB_POOL_MIN, DB_POOL_MAX, dsn=_dsn())
+        except Exception as ssl_error:
+            if "SSL" in str(ssl_error) and "sslmode=" in _dsn():
+                _pool = pgpool.ThreadedConnectionPool(
+                    DB_POOL_MIN, DB_POOL_MAX, dsn=_dsn().replace("sslmode=require", "sslmode=disable")
+                )
+            else:
+                raise
+        logger.info("Pool PostgreSQL prêt (min %s, max %s)", DB_POOL_MIN, DB_POOL_MAX)
+        return _pool
+
+
+def _borrow():
+    """Emprunte une connexion, en patientant si le pool est plein."""
+    limite = time.time() + DB_WAIT_MAX
+    while True:
+        try:
+            return _make_pool().getconn()
+        except Exception as exc:
+            if time.time() > limite:
+                raise RuntimeError(f"Base saturée : {exc}") from exc
+            time.sleep(0.05)
+
+
+def _sqlite_local() -> sqlite3.Connection:
+    """Une connexion SQLite par thread, en mode WAL : lecture et écriture concurrentes."""
+    connection = getattr(_local, "sqlite", None)
+    if connection is None:
+        connection = _sqlite_connect()
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA synchronous=NORMAL")
+        connection.execute("PRAGMA busy_timeout=8000")
+        _local.sqlite = connection
+    return connection
+
+
+def stats() -> dict:
+    """État du pool, visible dans /api/health."""
+    if backend() != "postgres":
+        return {"backend": "sqlite", "pool": "thread-local"}
+    try:
+        p = _make_pool()
+        return {"backend": "postgres", "pool_min": DB_POOL_MIN, "pool_max": DB_POOL_MAX,
+                "libres": getattr(p, "_pool", None) and len(p._pool)}
+    except Exception as exc:
+        return {"backend": "postgres", "pool": f"indisponible : {exc}"}
+
+
+# ---------------------------------------------------------------------------
 # API commune
 # ---------------------------------------------------------------------------
 def _sql(query: str) -> str:
@@ -151,41 +222,44 @@ def _sql(query: str) -> str:
 
 
 def run(query: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
-    """Exécute une requête et renvoie les lignes sous forme de dictionnaires."""
-    with _lock:
-        if backend() == "postgres":
-            import psycopg2.extras
+    """Exécute une requête et renvoie les lignes sous forme de dictionnaires.
 
-            connection = _pg_connect()
-            try:
-                with connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
-                    cursor.execute(_sql(query), tuple(params))
-                    if cursor.description is None:
-                        return []
-                    return [dict(row) for row in cursor.fetchall()]
-            finally:
-                connection.close()
-        connection = _sqlite_connect()
+    PostgreSQL : connexion empruntée au pool puis rendue (jamais fermée).
+    SQLite : une connexion par thread en mode WAL.
+    Aucun verrou global : 1000 clients ne se bloquent plus entre eux.
+    """
+    if backend() == "postgres":
+        import psycopg2.extras
+
+        connection = _borrow()
         try:
-            cursor = connection.execute(query, tuple(params))
-            rows = [dict(row) for row in cursor.fetchall()] if cursor.description else []
-            connection.commit()
-            return rows
+            with connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                cursor.execute(_sql(query), tuple(params))
+                if cursor.description is None:
+                    return []
+                return [dict(row) for row in cursor.fetchall()]
         finally:
-            connection.close()
+            _pool.putconn(connection)
+
+    connection = _sqlite_local()
+    with _sqlite_write_lock:
+        cursor = connection.execute(query, tuple(params))
+        rows = [dict(row) for row in cursor.fetchall()] if cursor.description else []
+        connection.commit()
+    return rows
 
 
 def run_many(statements: Iterable[str]) -> None:
     """Exécute plusieurs instructions DDL."""
-    with _lock:
+    if True:
         if backend() == "postgres":
-            connection = _pg_connect()
+            connection = _borrow()
             try:
                 with connection.cursor() as cursor:
                     for statement in statements:
                         cursor.execute(statement)
             finally:
-                connection.close()
+                _pool.putconn(connection)
             return
         connection = _sqlite_connect()
         try:

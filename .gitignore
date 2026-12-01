@@ -8,3 +8,5 @@ data/
 credentials.json
 .pytest_cache/
 .DS_Store
+data_charge/
+*.log
