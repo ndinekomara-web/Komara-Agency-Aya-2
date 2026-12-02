@@ -69,6 +69,12 @@ _SERVICE_NEXT = {
     "video": "C'est une pub, un Reel, ou une présentation de ton activité ?",
 }
 
+# Une fois vitrine ou boutique choisi, on avance : jamais la même question deux fois.
+_SITE_SUITE = {
+    "vitrine": "Tu fais quoi comme activité, que je te prépare un devis adapté ?",
+    "boutique": "Tu vendrais quoi dans ta boutique, que je te prépare un devis adapté ?",
+}
+
 # Quand le client confirme (« d'accord », « ok », « oui ») sans préciser quoi.
 _CONFIRMATIONS = {
     "d'accord", "daccord", "dac", "ok", "okay", "oui", "yes", "ouais", "ça marche", "ca marche",
@@ -148,6 +154,9 @@ def next_question(profile: dict[str, Any], avoid: str = "") -> str:
     # Un service précis déjà cité : on creuse CE service, pas autre chose.
     if service and stage in ("decouverte", "besoin") and service in _SERVICE_NEXT:
         question = _SERVICE_NEXT[service]
+        # Le client a déjà choisi vitrine ou boutique : on passe à la question suivante.
+        if service == "site" and profile.get("site_type"):
+            question = _SITE_SUITE[profile["site_type"]]
         if question != avoid:
             return question
 
@@ -442,6 +451,26 @@ def reply_confirmation(profile: dict[str, Any]) -> str | None:
     if not service and not profile.get("project") and stage in ("decouverte", "besoin"):
         return f"{hello} Dis-moi ce que tu veux lancer : un bot, un site, un logo ou une affiche ?"
 
+    # Le client a déjà choisi son détail (vitrine / boutique) ou vu le prix : on est
+    # au stade de l'offre. « D'accord » veut dire « oui, avance », jamais « repose la question ».
+    if service and stage in ("decouverte", "besoin") and (
+        profile.get("site_type") or memory.already_said(profile, f"prix:{service}")
+    ):
+        memory.set_stage(profile, "offre")
+        stage = "offre"
+
+    # Questions fermées des services : « oui » a un sens précis, on le suit.
+    if "déjà un nom" in asked:
+        profile["last_question"] = "Quel est le nom de ton business ?"
+        return f"{hello} Donne-moi le nom de ton business, et je te dis ce qu'on peut faire pour ton logo."
+    if "quel événement" in asked or "quelle promotion" in asked:
+        profile["last_question"] = "C'est pour quel événement ?"
+        return f"{hello} Dis-moi pour quel événement ou quelle promotion, et on prépare ton affiche."
+    if "trombone" in asked or "m'envoies la photo" in asked:
+        return f"{hello} Envoie-moi la photo ici même avec le trombone 📎 et je te dis ce qu'on peut faire."
+    if "abonnés" in asked:
+        return f"{hello} Dis-moi environ combien d'abonnés a ta page, et je te propose le bon niveau."
+
     if stage in ("decouverte", "besoin") and service:
         asked = profile.get("last_question", "")
         # On vient déjà de poser la question de ce service : on passe à l'offre.
@@ -452,6 +481,21 @@ def reply_confirmation(profile: dict[str, Any]) -> str | None:
             memory.set_stage(profile, "offre")
             return f"{hello} Je te prépare un devis gratuit. Tu fais quoi comme activité, que je l'adapte à toi ?"
         return f"{hello} {_SERVICE_NEXT.get(service, next_question(profile))}"
+    # La dernière question demandait son activité : « d'accord » n'y répond pas.
+    # On le relance avec des exemples concrets, sans redemander ce qu'il veut.
+    if "comme activité" in asked or "quelle activité" in asked or "tu vendrais quoi" in asked:
+        sujet = de_sujet(profile) or "de ton projet"
+        if "tu vendrais quoi" in asked:
+            exemple = "des vêtements, de la nourriture, des produits de beauté…"
+            quoi = "ce que tu vendrais"
+        else:
+            exemple = "restaurant, boutique, salon de coiffure, école…"
+            quoi = "ton activité"
+        return (
+            f"{hello} Pour préparer le devis {sujet}, dis-moi simplement {quoi} "
+            f"(par exemple : {exemple})."
+        )
+
     if stage == "offre":
         memory.set_stage(profile, "devis")
         # Projet déjà clair (service + activité connus) : on ne redemande rien,
@@ -667,6 +711,24 @@ def reply_to_last_question(profile: dict[str, Any], text: str) -> str | None:
     name = profile.get("name", "")
     thanks = f"Très bien {name}" if name else "Très bien"
 
+    # « une vitrine ou une boutique en ligne ? » : le choix est mémorisé, on avance.
+    if "vitrine" in asked and "boutique" in asked and profile.get("site_type"):
+        kind = profile["site_type"]
+        profile["last_question"] = ""
+        profile["open_question"] = ""
+        memory.set_stage(profile, "offre")
+        if kind == "boutique":
+            return (
+                f"{thanks} 👌 Une boutique en ligne : tes clients voient tes produits et commandent depuis leur téléphone. "
+                "Elle se fait sur devis, livrée en 7 à 10 jours. "
+                + _SITE_SUITE["boutique"]
+            )
+        return (
+            f"{thanks} 👌 Un site vitrine : il présente ton activité, tes services et tes contacts. "
+            f"{_price_once(profile)}"
+            + _SITE_SUITE["vitrine"]
+        )
+
     # « vendre, répondre aux questions, ou prendre des rendez-vous ? »
     if "vendre" in asked and "rendez" in asked:
         for usage, words in _USAGE.items():
@@ -764,6 +826,10 @@ def reply_to_last_question(profile: dict[str, Any], text: str) -> str | None:
     # « Tu fais quoi comme activité ? » : on reprend SES mots, on propose l'offre adaptée,
     # puis seulement on demande le numéro (offre -> devis -> closing).
     if "activité" in asked or "quel type de business" in asked:
+        # Le client répète juste le service (« un site ») ou dit autre chose que son activité :
+        # ce n'est PAS une réponse. On le relance, on ne prend pas ça pour une activité.
+        if not profile.get("sector") and not _ressemble_a_une_activite(low, profile):
+            return None
         if profile.get("sector") or len(low.split()) <= 10:
             memory.set_stage(profile, "devis")
             profile["last_question"] = ""
@@ -966,3 +1032,218 @@ def wellbeing_reply(text: str, profile: dict, lang: str = "fr") -> str | None:
             f"On avance sur ton projet {label} ? Dis-moi où tu en es."
         )
     return f"Ça va très bien{who}, merci 😊 Et toi ? Dis-moi ce que tu veux lancer, je m'occupe du reste."
+
+
+# ------------------------------------------------- logique de conversation
+_SITE_LIBELLE = {"vitrine": "un site vitrine", "boutique": "une boutique en ligne"}
+_SERVICE_LIBELLE = {
+    "chatbot": "ton bot", "site": "ton site", "logo": "ton logo", "affiche": "ton affiche",
+    "retouche": "ta retouche photo", "moderation": "la modération de ta page", "video": "ta vidéo",
+}
+
+
+def _sujet_en_cours(profile: dict[str, Any]) -> str:
+    """Ce dont on parle, avec le détail connu : « un site vitrine », « ton logo »."""
+    service = profile.get("service", "")
+    if service == "site" and profile.get("site_type"):
+        return _SITE_LIBELLE[profile["site_type"]]
+    return _SERVICE_LIBELLE.get(service, "")
+
+
+def reprise_du_fil(profile: dict[str, Any]) -> str | None:
+    """Le client est perdu ou dit quelque chose d'incompréhensible : on reprend SON sujet."""
+    sujet = _sujet_en_cours(profile)
+    if not sujet:
+        return None
+    question = next_question(profile, avoid="")
+    return f"Pardon, je reprends simplement 😊 On parle de {sujet}. {question}"
+
+
+_PERDU = (
+    "je ne comprends pas", "je comprends pas", "comprends plus rien", "je suis perdu",
+    "je suis perdue", "c'est quoi ca", "quoi", "hein", "tu dis quoi", "explique", "pas compris",
+)
+
+
+def is_perdu(text: str) -> bool:
+    """Le client dit qu'il ne suit plus : il faut simplifier, pas répéter."""
+    low = _norm(text)
+    return any(m in low for m in _PERDU) and len(low) < 60
+
+
+def reply_perdu(profile: dict[str, Any]) -> str | None:
+    """On reformule le dernier sujet en une phrase simple, avec une seule question."""
+    sujet = _sujet_en_cours(profile)
+    if not sujet:
+        return None
+    prix = ""
+    service = profile.get("service", "")
+    if service == "site":
+        prix = (" Prix : " + ("250 €" if profile.get("site_type") != "boutique" else "sur devis") + ", livré en 7 jours.")
+    # La question de suite vient de la mémoire du projet, pas d'un tirage au sort.
+    if service == "site" and profile.get("site_type"):
+        suite = _SITE_SUITE[profile["site_type"]]
+    else:
+        suite = next_question(profile, avoid=profile.get("last_question", ""))
+    return f"Pas de souci 😊 Je simplifie : tu veux {sujet}.{prix} {suite}"
+
+
+def choix_type_de_site(profile: dict[str, Any], text: str) -> str | None:
+    """« boutique » ou « vitrine » seul, alors qu'on parle d'un site : c'est un choix, pas une recherche."""
+    if profile.get("service") != "site" or not profile.get("site_type"):
+        return None
+    mots = _norm(text).split()
+    # Message court, centré sur le choix : sinon c'est une vraie question, elle passe d'abord.
+    if len(mots) > 5 or "?" in text:
+        return None
+    kind = profile["site_type"]
+    # Le MESSAGE LUI-MÊME doit exprimer le choix (« boutique », « une vitrine »).
+    # « d'accord » ou « un site » ne choisissent rien : sans ça, la règle répondait à tout.
+    norm = _norm(text)
+    exprime = any(
+        re.search(rf"(?<![\wÀ-ÿ]){re.escape(w)}(?![\wÀ-ÿ])", norm)
+        for w in ("boutique", "vitrine", "e-commerce", "ecommerce")
+    )
+    if not exprime:
+        return None
+    if profile.get("site_choix_confirme") == kind:
+        # Déjà confirmé : on ne refait pas l'annonce, mais on ne laisse JAMAIS une fiche brute
+        # répondre. On rappelle simplement où on en est et on repose la question en attente.
+        return relance_progressive(profile, "site_" + kind, [
+            f"Oui, c'est bien {_SITE_LIBELLE[kind]} 👌 {_SITE_SUITE[kind]}",
+            f"C'est noté pour {_SITE_LIBELLE[kind]} 👌 Il me manque juste un détail pour ton devis : "
+            + ("ton activité (restaurant, salon, école…)." if kind == "vitrine" else "ce que tu vendrais (vêtements, nourriture, beauté…)."),
+            "Pas de souci, on simplifie 😊 Laisse-moi ton numéro WhatsApp et Ndine te rappelle pour le devis.",
+        ])
+    profile["site_choix_confirme"] = kind
+    profile["last_question"] = ""
+    profile["open_question"] = ""
+    memory.set_stage(profile, "offre")
+    if kind == "boutique":
+        return (
+            "Très bien 👌 Une boutique en ligne : tes clients voient tes produits et commandent depuis leur téléphone. "
+            "Elle se fait sur devis, livrée en 7 à 10 jours. " + _SITE_SUITE["boutique"]
+        )
+    return (
+        "Très bien 👌 Un site vitrine : il présente ton activité, tes services et tes contacts. "
+        + _price_once(profile) + _SITE_SUITE["vitrine"]
+    )
+
+
+def de_sujet(profile: dict[str, Any]) -> str:
+    """« d'un site vitrine », « d'une boutique en ligne », « de ton logo » : élision correcte."""
+    sujet = _sujet_en_cours(profile)
+    if not sujet:
+        return ""
+    if sujet.startswith("un "):
+        return "d'un " + sujet[3:]
+    if sujet.startswith("une "):
+        return "d'une " + sujet[4:]
+    return "de " + sujet
+
+
+# Mots qui NE décrivent PAS une activité : le service lui-même, un choix, une émotion, une confirmation.
+_PAS_UNE_ACTIVITE = (
+    "site", "vitrine", "boutique", "logo", "affiche", "bot", "chatbot", "video", "retouche",
+    "web", "devis", "prix", "tarif", "combien", "oui", "non", "ok", "daccord", "d'accord",
+    "merci", "comprends", "compris", "quoi", "pourquoi", "comment", "salut", "bonjour",
+)
+
+
+def _ressemble_a_une_activite(low: str, profile: dict[str, Any]) -> bool:
+    """Vrai si le message décrit un métier ou un commerce, pas le service lui-même."""
+    mots = [m for m in re.split(r"[^\wà-ÿ']+", low) if m]
+    if not mots:
+        return False
+    # Un message fait uniquement de mots « service / choix / émotion » n'est pas une activité.
+    utiles = [m for m in mots if m not in _PAS_UNE_ACTIVITE and m not in {"un", "une", "le", "la", "les", "des", "du", "de", "mon", "ma", "mes", "je", "tu", "il", "est", "ne", "plus", "rien", "pas", "ça", "ca"}]
+    if not utiles:
+        return False
+    # Une phrase de métier commence souvent par « je vends / je fais / j'ai un / je suis ».
+    if re.search(r"\b(je (vends|fais|gere|gère|cree|crée|tiens|propose|produis|suis)|j'ai (un|une)|mon (activite|activité|commerce|business|entreprise))\b", low):
+        return True
+    return len(utiles) >= 1
+
+
+def repetition_du_sujet(profile: dict[str, Any], text: str) -> str | None:
+    """Le client répète le service déjà en cours (« un site ») : on reste dans le fil.
+
+    On ne relance ni le prix, ni le numéro, ni une fiche générale : on redit où on en est
+    et on repose LA question en attente, formulée autrement.
+    """
+    service = profile.get("service", "")
+    if not service or not profile.get("last_question"):
+        return None
+    mots = _norm(text).split()
+    if len(mots) > 4 or "?" in text:
+        return None
+    sujet = _sujet_en_cours(profile)
+    if not sujet:
+        return None
+    # Une VRAIE répétition cite le service lui-même (« un site », « mon logo »).
+    # « ok », « oui », « d'accord » ne citent rien : ils sont traités par la confirmation.
+    cite_le_service = any(
+        re.search(rf"(?<![\wÀ-ÿ]){re.escape(w)}(?![\wÀ-ÿ])", _norm(text))
+        for w in _SERVICE_MOTS.get(service, ())
+    )
+    if not cite_le_service:
+        return None
+    vides = {"un", "une", "le", "la", "mon", "ma", "juste", "donc", "alors", "oui", "ok", "bah", "ben"}
+    reste = [m for m in mots if m not in vides and m not in _PAS_UNE_ACTIVITE]
+    if reste:
+        return None
+    asked = profile["last_question"].casefold()
+    # Question issue d'une précédente répétition : on ne la recopie pas (sinon ça s'empile).
+    if profile["last_question"].startswith("Oui, c'est bien"):
+        return None
+    if "activité" in asked:
+        return relance_progressive(profile, "activite", [
+            f"Oui, c'est bien {sujet} 👌 Pour te faire un devis juste, il me manque une seule chose : "
+            "ton activité. Tu fais quoi exactement ?",
+            f"Oui, {sujet}, c'est noté 👌 Je te demande ton activité pour adapter le devis. "
+            "Par exemple : restaurant, salon de coiffure, vente de vêtements… et toi ?",
+            "Pas de souci, on peut faire autrement 😊 Laisse-moi ton numéro WhatsApp : "
+            "Ndine t'appelle et vous voyez ensemble en deux minutes.",
+        ])
+    if "tu vendrais quoi" in asked:
+        return relance_progressive(profile, "vendrais", [
+            f"Oui, c'est bien {sujet} 👌 Pour ton devis, il me faut juste ce que tu vendrais. C'est quoi ?",
+            "Par exemple : des vêtements, de la nourriture, des produits de beauté, de l'électronique… "
+            "et toi, tu vendrais quoi ?",
+            "Pas de souci 😊 Laisse-moi ton numéro WhatsApp et Ndine te rappelle pour en parler.",
+        ])
+    if "nom de ton business" in asked or "déjà un nom" in asked:
+        return f"Oui, c'est bien {sujet} 👌 Il me faut juste le nom de ton business. Il s'appelle comment ?"
+    if "quel événement" in asked:
+        return f"Oui, c'est bien {sujet} 👌 Il me faut juste l'événement ou la promotion. C'est pour quoi ?"
+    if "numéro" in asked or "whatsapp" in asked:
+        return (
+            f"Oui, c'est bien {sujet} 👌 Laisse-moi ton numéro WhatsApp, "
+            "et Ndine t'envoie le devis."
+        )
+    # Dernière question inconnue : on ne la répète pas mot pour mot, la règle suivante prend la main.
+    return None
+
+
+# Mots par lesquels le client désigne chaque service quand il le répète.
+_SERVICE_MOTS = {
+    "site": ("site", "web", "vitrine", "boutique"),
+    "chatbot": ("bot", "chatbot", "robot"),
+    "logo": ("logo",),
+    "affiche": ("affiche", "flyer"),
+    "retouche": ("retouche", "photo"),
+    "video": ("video", "vidéo", "reel"),
+    "moderation": ("moderation", "modération"),
+}
+
+
+def relance_progressive(profile: dict[str, Any], cle: str, versions: list[str]) -> str:
+    """Repose une même question sans jamais la répéter mot pour mot.
+
+    1re fois : la version normale. 2e : reformulée avec de l'aide. 3e et plus : on propose
+    une sortie (laisser son numéro, ou écrire à Ndine), au lieu de tourner en rond.
+    """
+    compteur = profile.setdefault("relances", {})
+    n = int(compteur.get(cle, 0))
+    compteur[cle] = n + 1
+    return versions[min(n, len(versions) - 1)]

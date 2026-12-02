@@ -316,6 +316,24 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
     if link_reply:
         return reply(link_reply)
 
+    # 3d-choix. « boutique » / « vitrine » seul, pendant qu'on parle d'un site : on avance.
+    if lang == "fr":
+        choix = conversation.choix_type_de_site(profile, text)
+        if choix:
+            return reply(choix)
+
+    # 3d-repete. « un site » répété pendant qu'on parle déjà du site : on reste dans le fil.
+    if lang == "fr":
+        repete = conversation.repetition_du_sujet(profile, text)
+        if repete:
+            return reply(repete)
+
+    # 3d-perdu. « Je ne comprends plus rien » : on reformule le dernier sujet, simplement.
+    if lang == "fr" and conversation.is_perdu(text):
+        simplifie = conversation.reply_perdu(profile)
+        if simplifie:
+            return reply(simplifie)
+
     # 3d-ter. Simple confirmation (« d'accord », « ok ») : on réagit à ce qui précède.
     if lang == "fr" and conversation.is_confirmation(text) and profile.get("turns", 0) >= 1:
         confirmed = conversation.reply_confirmation(profile)
@@ -380,8 +398,9 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
     # 8. Connaissances ajoutées via /admin + anciens fichiers génériques
     rag_response = get_sector_response(text, lang)
     if rag_response:
-        bot_send_func(chat_id, rag_response)
-        return True
+        # Même traitement que les fiches : titre de document retiré, question retenue,
+        # profil sauvegardé. Avant, ce chemin ne retenait rien et la suite perdait le fil.
+        return reply(conversation.clean_answer(rag_response))
 
     # 9. Filet de sécurité IA : question jamais vue -> le modèle (via n8n) répond,
     #    et n8n range la question dans la feuille « à ajouter au seed ».
@@ -395,8 +414,13 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
             bot_send_func(chat_id, reponse_ia)
             return True
 
-    # 10. Fallback : message générique
+    # 10. Fallback : on reprend le dernier sujet du client plutôt qu'une phrase générique.
+    if lang == "fr":
+        reprise = conversation.reprise_du_fil(profile)
+        if reprise:
+            return reply(reprise)
     bot_send_func(chat_id, GENERIC_MESSAGES[lang]["no_understand"])
+    client_memory.save(str(chat_id), profile)
     return True
 
 
@@ -449,11 +473,20 @@ def _est_demande_commerciale(text: str) -> bool:
     return any(w in t for w in _COMMERCIAL)
 
 
-_VERBES_IMAGE = ("fais", "fait", "fais-moi", "genere", "génère", "cree", "crée", "dessine", "imagine")
+_VERBES_IMAGE = ("fais", "fais-moi", "genere", "génère", "cree", "crée", "dessine", "imagine", "montre-moi")
 _MOTS_IMAGE = ("logo", "affiche", "visuel", "flyer", "poster", "banniere", "bannière")
 
 
 def _demande_image(text: str) -> bool:
-    """Le client demande explicitement de CRÉER un visuel, pas d'en connaître le prix."""
+    """Le client demande explicitement de CRÉER un visuel, pas d'en connaître le prix.
+
+    Mots entiers uniquement : « en fait » ne doit jamais être lu comme « fais », ni
+    « je veux plutôt une affiche » (un choix de service) comme un ordre de création.
+    """
     t = (text or "").casefold()
-    return any(v in t for v in _VERBES_IMAGE) and any(m in t for m in _MOTS_IMAGE)
+    mots = set(re.findall(r"[a-zà-ÿ'-]+", t))
+    verbe = any(v in mots for v in _VERBES_IMAGE)
+    objet = any(m in mots for m in _MOTS_IMAGE)
+    # « je veux / je souhaite / j'aimerais » = un souhait de service, pas une création immédiate.
+    souhait = bool(re.search(r"\b(je veux|je voudrais|je souhaite|j'aimerais|plutot|plutôt)\b", t))
+    return verbe and objet and not souhait

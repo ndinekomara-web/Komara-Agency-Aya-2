@@ -33,6 +33,13 @@ _SERVICES = {
     "moderation": ("modération", "moderation", "gérer ma page", "gerer ma page", "community manager"),
     "video": ("vidéo", "video", "reels", "reel", "pub vidéo"),
 }
+# Précision du projet : « site » devient « site vitrine » ou « boutique en ligne ».
+_SITE_TYPES: dict[str, tuple[str, ...]] = {
+    "boutique": ("boutique", "e-commerce", "ecommerce", "vendre en ligne", "boutique en ligne", "magasin en ligne"),
+    "vitrine": ("vitrine", "presenter mon activite", "presenter mes services", "site simple", "site pro"),
+}
+
+
 def _has_word(text: str, words: tuple[str, ...]) -> bool:
     """Vrai si un mot/expression apparaît comme MOT ENTIER (« robotique » ≠ « robot »)."""
     return any(
@@ -131,6 +138,7 @@ def _blank() -> dict[str, Any]:
     return {
         "name": "",
         "service": "",
+        "site_type": "",     # précision du projet : vitrine ou boutique
         "channel": "",
         "sector": "",
         "budget": "",
@@ -258,6 +266,21 @@ def learn(session_id: str, text: str, profile: dict[str, Any] | None = None) -> 
             profile["service"] = new_service
             profile["open_question"] = ""
             profile["last_question"] = ""
+
+    # Détail du site : « boutique » ou « vitrine ». Le plus tardif l'emporte, et un
+    # changement de service remet le détail à zéro (un logo n'a pas de « vitrine »).
+    if profile.get("service") != "site":
+        profile["site_type"] = ""
+    else:
+        spots = []
+        for kind, words in _SITE_TYPES.items():
+            pos = [m.start() for w in words if (m := re.search(rf"(?<![\wÀ-ÿ]){re.escape(w)}(?![\wÀ-ÿ])", low))]
+            if pos:
+                spots.append((max(pos), kind))
+        if spots:
+            profile["site_type"] = max(spots)[1]
+            if profile.get("stage") in ("", "decouverte"):
+                profile["stage"] = "besoin"
 
     for channel, words in _CHANNELS.items():
         if _has_word(low, words):
