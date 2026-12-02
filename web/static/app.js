@@ -275,7 +275,17 @@
           body: JSON.stringify({ pin }),
         });
         if (!reponse.ok) {
-          erreur.textContent = "Code incorrect.";
+          // On affiche la vraie raison : code faux, code non configuré, ou trop d'essais.
+          let message = "Code incorrect.";
+          try {
+            const corps = await reponse.json();
+            if (corps && corps.detail) message = String(corps.detail);
+          } catch {}
+          erreur.textContent = message;
+          if (reponse.status === 403 && /Aucun code/.test(message)) {
+            erreur.style.color = "#ffc857";
+            erreur.textContent = message + " (Railway > Variables > ADMIN_PIN, puis Redeploy)";
+          }
           champ.value = "";
           champ.focus();
           return;
@@ -294,16 +304,34 @@
   }
 
   function brancherAccesAdmin() {
-    const cible = document.getElementById("welcome-logo");
-    if (!cible) return;
-    cible.addEventListener("click", () => {
-      appuisAdmin += 1;
-      clearTimeout(minuterieAdmin);
-      minuterieAdmin = setTimeout(() => { appuisAdmin = 0; }, 900);
-      if (appuisAdmin >= 3) {
-        appuisAdmin = 0;
-        demanderCodeAdmin();
-      }
+    // L'avatar d'en-tête est visible en permanence ; celui de l'accueil seulement au début.
+    const cibles = document.querySelectorAll("#welcome-logo, .topbar .avatar, .splash-logo");
+    if (!cibles.length) return;
+    cibles.forEach((cible) => {
+      if (cible.dataset.adminPret) return;
+      cible.dataset.adminPret = "1";
+      let dernierAppui = 0;
+      const appui = (e) => {
+        if (e && e.cancelable) e.preventDefault();
+        // Un même doigt envoie pointerdown + touchend + click en quelques millisecondes :
+        // on garde le premier et on ignore les deux autres. Un vrai appui suivant arrive
+        // bien après 80 ms, il n'est donc jamais perdu.
+        const t = Date.now();
+        if (t - dernierAppui < 80) return;
+        dernierAppui = t;
+        appuisAdmin += 1;
+        clearTimeout(minuterieAdmin);
+        // 1,2 s entre deux appuis : assez large pour un vrai doigt sur téléphone.
+        minuterieAdmin = setTimeout(() => { appuisAdmin = 0; }, 1200);
+        if (appuisAdmin >= 3) {
+          appuisAdmin = 0;
+          clearTimeout(minuterieAdmin);
+          demanderCodeAdmin();
+        }
+      };
+      cible.addEventListener("pointerdown", appui);
+      cible.addEventListener("touchend", appui, { passive: false });
+      cible.addEventListener("click", appui);
     });
   }
 

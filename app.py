@@ -113,6 +113,35 @@ def _rate_ok(key: str) -> bool:
     return True
 
 
+# Anti-force brute : compteur par clé (IP), fenêtre glissante, indépendant de l'anti-spam client.
+_bruteforce: dict[str, list[float]] = {}
+_bruteforce_bloque: dict[str, float] = {}
+
+
+def _trop_d_essais(cle: str, maxi: int, fenetre: float, punition: float) -> float:
+    """Retourne 0 si l'essai est permis, sinon le nombre de secondes à attendre.
+
+    Après « maxi » essais dans la fenêtre, la clé est bloquée « punition » secondes.
+    Un essai réussi doit appeler _essai_reussi(cle) pour repartir à zéro.
+    """
+    now = time.monotonic()
+    if (fin := _bruteforce_bloque.get(cle, 0)) > now:
+        return fin - now
+    recents = [t for t in _bruteforce.get(cle, []) if now - t < fenetre]
+    if len(recents) >= maxi:
+        _bruteforce_bloque[cle] = now + punition
+        _bruteforce[cle] = []
+        return punition
+    recents.append(now)
+    _bruteforce[cle] = recents
+    return 0.0
+
+
+def _essai_reussi(cle: str) -> None:
+    _bruteforce.pop(cle, None)
+    _bruteforce_bloque.pop(cle, None)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     session_id: str | None = Field(default=None, max_length=80)
@@ -279,32 +308,53 @@ def admin_pin(payload: dict, request: Request, response: Response) -> dict:
         )
     if not _authorized(request):
         raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
+    cle = "pin:" + _client_ip(request)
+    attente = _trop_d_essais(cle, maxi=5, fenetre=900, punition=1800)
+    if attente > 0:
+        chat_store.add_alert("securite", "Code admin : trop d'essais", f"IP {_client_ip(request)}")
+        raise HTTPException(
+            status_code=429,
+            detail=f"Trop d'essais. Réessaie dans {int(attente // 60) + 1} minute(s).",
+        )
     code = str(payload.get("pin", "")).strip()
     if not code or not secrets.compare_digest(code, ADMIN_PIN):
         chat_store.add_alert("securite", "Code admin refusé", f"IP {_client_ip(request)}")
         raise HTTPException(status_code=403, detail="Code incorrect.")
+    _essai_reussi(cle)
     token = make_admin_token()
     response.set_cookie(
         "aya_admin",
         token,
         httponly=True,
         samesite="lax",
+        secure=request.url.scheme == "https",
         max_age=_ADMIN_TOKEN_TTL,
     )
     return {"ok": True, "token": token, "expires_in": _ADMIN_TOKEN_TTL}
 
 
 @app.post("/api/login")
-def login(payload: LoginRequest, response: Response) -> dict:
+def login(payload: LoginRequest, request: Request, response: Response) -> dict:
     if not APP_ACCESS_TOKEN:
         return {"ok": True}
+    cle = "login:" + _client_ip(request)
+    attente = _trop_d_essais(cle, maxi=10, fenetre=900, punition=900)
+    if attente > 0:
+        chat_store.add_alert("securite", "Mot de passe : trop d'essais", f"IP {_client_ip(request)}")
+        raise HTTPException(
+            status_code=429,
+            detail=f"Trop d'essais. Réessaie dans {int(attente // 60) + 1} minute(s).",
+        )
     if not secrets.compare_digest(payload.token, APP_ACCESS_TOKEN):
+        chat_store.add_alert("securite", "Mot de passe refusé", f"IP {_client_ip(request)}")
         raise HTTPException(status_code=401, detail="Mot de passe incorrect.")
+    _essai_reussi(cle)
     response.set_cookie(
         "aya_access",
         APP_ACCESS_TOKEN,
         httponly=True,
         samesite="lax",
+        secure=request.url.scheme == "https",
         max_age=60 * 60 * 24 * 30,
     )
     return {"ok": True}
@@ -395,7 +445,8 @@ def admin_status(request: Request) -> dict:
         "ip": _client_ip(request),
         "allowed_ips": admin_ips(),
         "is_admin": is_admin(request) or has_admin_token(request),
-        "pin_configured": bool(ADMIN_PIN),
+        # On ne révèle pas si un code admin existe : inutile pour un visiteur, utile à un attaquant.
+        "pin_configured": bool(ADMIN_PIN) if has_admin_token(request) or is_admin(request) else None,
         "auth_required": bool(APP_ACCESS_TOKEN),
     }
 
@@ -478,6 +529,35 @@ def admin_update_product(product_id: int, payload: dict) -> dict:
 def admin_delete_product(product_id: int) -> dict:
     catalogue.deactivate_product(product_id)
     return {"ok": True}
+
+
+@app.middleware("http")
+async def en_tetes_de_securite(request: Request, call_next):
+    """En-têtes de sécurité sur TOUTES les réponses.
+
+    - CSP stricte : le navigateur ne charge que nos fichiers et n'exécute que notre JS.
+    - Interdiction d'afficher Aya dans une iframe (anti-clickjacking).
+    - Pas de mise en cache des pages sensibles, pas de fuite d'URL, pas de géoloc/caméra.
+    """
+    reponse = await call_next(request)
+    chemin = request.url.path
+    reponse.headers.setdefault("X-Content-Type-Options", "nosniff")
+    reponse.headers.setdefault("X-Frame-Options", "DENY")
+    reponse.headers.setdefault("Referrer-Policy", "no-referrer")
+    reponse.headers.setdefault("Permissions-Policy", "geolocation=(), camera=(), microphone=(), payment=()")
+    reponse.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    if request.url.scheme == "https":
+        reponse.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    if chemin.startswith("/api/admin") or chemin in ("/admin", "/api/login"):
+        reponse.headers.setdefault("Cache-Control", "no-store")
+    if not chemin.startswith(("/static/", "/uploads/", "/api/upload-file")):
+        reponse.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
+            "font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+        )
+    return reponse
 
 
 @app.get("/api/portfolio")
