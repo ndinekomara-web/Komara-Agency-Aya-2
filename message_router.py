@@ -328,6 +328,10 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         if repete:
             return reply(repete)
 
+    # 3d-abandon. « oublie », « laisse tomber » : on lâche le sujet, on n'insiste pas.
+    if lang == "fr" and conversation.is_abandon(text):
+        return reply(conversation.reply_abandon(profile))
+
     # 3d-perdu. « Je ne comprends plus rien » : on reformule le dernier sujet, simplement.
     if lang == "fr" and conversation.is_perdu(text):
         simplifie = conversation.reply_perdu(profile)

@@ -433,6 +433,12 @@
   async function sendFile(file) {
     if (!file) return;
     const form = new FormData();
+    // Trop lourd ? On le dit tout de suite, au lieu de faire attendre pour rien.
+    const maxMo = (config && config.upload_max_mo) || 25;
+    if (file.size > maxMo * 1024 * 1024) {
+      addMessage("assistant", `Ce fichier fait ${Math.round(file.size / 1048576)} Mo, et je peux en recevoir ${maxMo} Mo au maximum. Coupe la vidéo ou envoie une photo, et je la reçois.`);
+      return;
+    }
     form.append("file", file);
     form.append("session_id", sessionId);
     // Aperçu immédiat : le client voit tout de suite ce qu'il envoie.
@@ -450,16 +456,26 @@
     addTyping();
     try {
       const response = await fetch("/api/upload", { method: "POST", body: form, credentials: "same-origin" });
-      if (!response.ok) throw new Error("upload");
+      if (!response.ok) {
+        let raison = "";
+        try { raison = ((await response.json()).detail || ""); } catch {}
+        const err = new Error("upload"); err.raison = raison; err.statut = response.status;
+        throw err;
+      }
       const data = await response.json();
       // Le lien serveur remplace l'aperçu local : l'image reste cliquable.
       const link = previewBubble && previewBubble.querySelector("a");
       if (link && data.url) { link.href = data.url; link.target = "_blank"; link.rel = "noopener"; }
       removeTyping();
       addMessage("assistant", data.reply || "Bien reçu 📎 J'ai transmis le fichier à l'équipe Komara.");
-    } catch {
+    } catch (e) {
       removeTyping();
-      addMessage("assistant", "Le fichier n'est pas passé. Réessaie avec une image plus légère.");
+      // La vraie raison, pas un message unique pour tous les cas.
+      let msg = "Le fichier n'est pas passé. Vérifie ta connexion et réessaie.";
+      if (e && e.statut === 413) msg = (e.raison || "Fichier trop lourd.") + " Coupe-le ou envoie-en un plus léger.";
+      else if (e && e.statut === 401) msg = "Ta session a expiré. Recharge la page et réessaie.";
+      else if (e && e.statut === 429) msg = "Trop d'envois d'un coup. Patiente une minute.";
+      addMessage("assistant", msg);
     }
   }
 

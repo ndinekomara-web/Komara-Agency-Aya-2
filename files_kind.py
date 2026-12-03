@@ -18,6 +18,8 @@ def classify(filename: str = "", content_type: str = "", text: str = "") -> str:
     name = (filename or "").lower()
     if ctype.startswith(IMAGES) or name.endswith((".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic")):
         return "image"
+    if ctype.startswith("video/") or name.endswith((".mp4", ".mov", ".mkv", ".avi", ".3gp", ".m4v")):
+        return "video"
     if ctype == "application/pdf" or name.endswith(PDF):
         return "pdf"
     if "spreadsheet" in ctype or "excel" in ctype or name.endswith(SHEETS):
@@ -69,6 +71,8 @@ def ack(kind: str, filename: str = "") -> str:
         return f"Bien reçu, j'ai ton PDF{nom} 📄 Ndine le voit dans son espace, je le garde pour ton dossier. Tu veux que je note une demande précise dessus ?"
     if kind == "tableau":
         return f"Bien reçu, j'ai ton tableau{nom} 📊 Ndine le voit dans son espace. Si tu veux, on peut en sortir un visuel ou un récap propre."
+    if kind == "video":
+        return f"Bien reçu, j'ai ta vidéo{nom} 🎬 Ndine la regarde dans son espace. Dis-moi en une phrase ce que tu veux qu'on regarde dedans, pour qu'il corrige ou crée au bon endroit."
     if kind == "audio":
         return "Bien reçu, j'ai ton message vocal 🎧 Je l'écoute et je te réponds ici."
     if kind == "archive":

@@ -181,21 +181,57 @@ def advance_stage(profile: dict[str, Any], topic_key: str) -> None:
 _GREETINGS = {"bonjour", "salut", "bonsoir", "hello", "coucou", "salam", "bonjour aya", "salut aya", "hello aya"}
 
 
+# Salutations en langage SMS : « cc », « slt », « bjr »... et leurs variantes.
+_GREETINGS_SMS = {
+    "cc", "ccc", "slt", "bjr", "bsr", "coucou", "cou cou", "kikou", "wesh", "yo", "hey", "hi",
+    "hola", "salam", "assalam", "salam aleykoum", "salamalekum", "asalamalaykoum", "bonjours",
+    "bonsoir", "bonne soiree", "bonne journee", "salut", "hello", "allo", "allô", "ohe",
+}
+_POLITESSE_SALUTATION = {"aya", "svp", "stp", "a", "à", "tous", "toutes", "toi", "vous", "madame", "monsieur", "les", "gars", "tout", "le", "monde"}
+
+
+def _reduire_lettres(mot: str) -> str:
+    """« coucouuu » -> « coucou », « saluttt » -> « salut » (3 lettres identiques ou plus -> 1)."""
+    return re.sub(r"(.)\1{2,}", r"\1", mot)
+
+
 def is_greeting_only(text: str) -> bool:
-    return _norm(text) in _GREETINGS
+    """Un simple bonjour, quelle que soit l'écriture : « Cc », « Coucouuu », « slt aya »."""
+    norm = _norm(text)
+    if norm in _GREETINGS:
+        return True
+    mots = [_reduire_lettres(m) for m in re.split(r"[^\wà-ÿ']+", norm) if m]
+    if not mots or len(mots) > 4:
+        return False
+    reste = [m for m in mots if m not in _POLITESSE_SALUTATION]
+    if not reste:
+        return False
+    texte = " ".join(reste)
+    return texte in _GREETINGS_SMS or all(m in _GREETINGS_SMS for m in reste)
 
 
 def reply_returning_greeting(profile: dict[str, Any]) -> str | None:
     """Un client connu dit bonjour : on le salue pour de bon, sans refaire l'accueil."""
     if profile.get("turns", 0) <= 1:
-        return None
+        # Toute première salutation (même « Cc ») : un vrai accueil, pas un « j'ai pas saisi ».
+        return (
+            "Bonjour et bienvenue chez Komara Agency 🇬🇳 On crée des bots qui vendent, des sites "
+            "et des visuels qui marquent. Tu veux voir nos services ? Dis-moi 'services' 👇"
+        )
     name = profile.get("name", "")
     service = profile.get("service", "")
     stage = profile.get("stage", "decouverte")
     # Rien de retenu (ni prénom, ni projet, ni secteur) : un simple bonjour,
     # pas un faux « content de te revoir ».
     if not (name or service or profile.get("sector") or profile.get("phone")):
-        return "Bonjour 😊 Moi c'est Aya, de Komara Agency. Tu veux lancer quoi : un bot, un site, un logo ?"
+        # Le client salue plusieurs fois : jamais deux fois la même phrase.
+        n = int(profile.get("saluts", 0))
+        profile["saluts"] = n + 1
+        return [
+            "Bonjour 😊 Moi c'est Aya, de Komara Agency. Tu veux lancer quoi : un bot, un site, un logo ?",
+            "Re-bonjour 😄 Je suis là. Dis-moi simplement ce que tu veux créer, et on s'y met.",
+            "Je suis toujours là 🙌 Un bot, un site, un logo ou une affiche : par quoi tu veux commencer ?",
+        ][min(n, 2)]
     hello = f"Bonjour {name} 😊" if name else "Bonjour 😊"
     label = _service_label(service)
     if label:
@@ -449,6 +485,18 @@ def reply_confirmation(profile: dict[str, Any]) -> str | None:
     # Aucun projet exprimé : « oui » ne doit PAS lancer un script de bot.
     # On demande d'abord ce que le client veut.
     if not service and not profile.get("project") and stage in ("decouverte", "besoin"):
+        # On vient déjà de poser « tu veux lancer quoi ? » : un « oui » n'y répond pas.
+        # On ne repose pas la même question, on aide avec des cas concrets.
+        if "lancer" in asked or "bot, un site" in asked:
+            return relance_progressive(profile, "oui_sans_projet", [
+                f"{hello} Pour t'aider au mieux, choisis ce qui te ressemble le plus : "
+                "1. un bot qui répond et vend pour toi, 2. un site, 3. un logo, 4. une affiche. "
+                "Tu me dis juste le numéro ?",
+                "Pas de souci, je te guide 😊 Tu as une activité ? Dis-moi laquelle (restaurant, boutique, "
+                "salon…), et je te propose le plus utile pour toi.",
+                "On peut aussi aller plus vite : laisse-moi ton numéro WhatsApp, et Ndine t'appelle "
+                "pour comprendre ton besoin en deux minutes.",
+            ])
         return f"{hello} Dis-moi ce que tu veux lancer : un bot, un site, un logo ou une affiche ?"
 
     # Le client a déjà choisi son détail (vitrine / boutique) ou vu le prix : on est
@@ -710,6 +758,20 @@ def reply_to_last_question(profile: dict[str, Any], text: str) -> str | None:
         return None
     name = profile.get("name", "")
     thanks = f"Très bien {name}" if name else "Très bien"
+
+    # Liste numérotée proposée par Aya (« 1. un bot, 2. un site, 3. un logo, 4. une affiche ») :
+    # « 2 » veut dire « un site ». Sans ça, le client qui obéit à la consigne n'est pas compris.
+    if "tu me dis juste le numéro" in asked or "choisis ce qui te ressemble" in asked:
+        numero = re.fullmatch(r"\s*([1-4])\s*[.)]?\s*", text)
+        if numero:
+            service = {"1": "chatbot", "2": "site", "3": "logo", "4": "affiche"}[numero.group(1)]
+            profile["service"] = service
+            profile["site_type"] = ""
+            profile["last_question"] = ""
+            profile["open_question"] = ""
+            memory.set_stage(profile, "besoin")
+            libelle = {"chatbot": "un bot", "site": "un site", "logo": "un logo", "affiche": "une affiche"}[service]
+            return f"{thanks} 👌 {libelle.capitalize()}, c'est parti. {_SERVICE_NEXT[service]}"
 
     # « une vitrine ou une boutique en ligne ? » : le choix est mémorisé, on avance.
     if "vitrine" in asked and "boutique" in asked and profile.get("site_type"):
@@ -1247,3 +1309,29 @@ def relance_progressive(profile: dict[str, Any], cle: str, versions: list[str]) 
     n = int(compteur.get(cle, 0))
     compteur[cle] = n + 1
     return versions[min(n, len(versions) - 1)]
+
+
+_ABANDON = {
+    "oublie", "oublie ca", "oublie ça", "oublie tout", "laisse tomber", "laisse tomber merci",
+    "annule", "annule tout", "annuler", "tant pis", "non merci", "pas grave", "stop", "arrete", "arrête",
+    "finalement non", "finalement rien", "pas besoin", "je ne veux plus", "je veux plus",
+}
+
+
+def is_abandon(text: str) -> bool:
+    """Le client renonce à ce qu'il venait de demander (« oublie », « laisse tomber »)."""
+    norm = _norm(text).strip(" .!?")
+    return norm in _ABANDON
+
+
+def reply_abandon(profile: dict[str, Any]) -> str:
+    """On lâche le sujet sans insister, on laisse la porte ouverte, on ne relance pas le prix."""
+    for cle in ("last_question", "open_question"):
+        profile[cle] = ""
+    sujet = _sujet_en_cours(profile)
+    if sujet:
+        return (
+            f"Pas de souci, on laisse {sujet} de côté 😊 Si tu changes d'avis, "
+            "je suis là. Sinon, dis-moi ce dont tu as besoin d'autre."
+        )
+    return "Pas de souci, c'est oublié 😊 Si tu as besoin de quelque chose plus tard, je suis là."

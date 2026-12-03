@@ -41,10 +41,41 @@ def _url() -> str:
 
 
 def _delai() -> float:
-    try:
-        return float(os.getenv("N8N_FALLBACK_TIMEOUT", "8"))
-    except ValueError:
-        return 8.0
+    from config import env_float
+    return env_float("N8N_FALLBACK_TIMEOUT", 8.0)
+
+
+# Dernier code HTTP renvoyé par n8n (200 = tout va bien), exposé à l'admin sans jamais montrer de secret.
+_dernier_statut: dict[str, int] = {"code": -1}
+
+
+def _entetes() -> dict[str, str]:
+    """En-têtes de l'appel, avec le jeton n8n s'il est configuré.
+
+    - N8N_FALLBACK_TOKEN : envoyé en « Authorization: Bearer ... » (Header Auth classique).
+    - N8N_FALLBACK_HEADER : nom d'en-tête personnalisé si ton webhook n'attend pas « Authorization »
+      (par exemple « X-API-Key »). Par défaut : Authorization.
+    Le jeton n'est jamais écrit dans les journaux ni renvoyé au client.
+    """
+    entetes = {"Content-Type": "application/json", "User-Agent": "Aya/1.0"}
+    jeton = os.getenv("N8N_FALLBACK_TOKEN", "").strip().strip("\"'")
+    if jeton:
+        nom = os.getenv("N8N_FALLBACK_HEADER", "Authorization").strip() or "Authorization"
+        if nom.lower() == "authorization" and not jeton.lower().startswith(("bearer ", "basic ")):
+            jeton = "Bearer " + jeton
+        entetes[nom] = jeton
+    return entetes
+
+
+def etat() -> dict[str, Any]:
+    """Pour l'admin : le filet est-il configuré, et le dernier appel a-t-il réussi ? Aucun secret."""
+    code = _dernier_statut["code"]
+    return {
+        "configure": disponible(),
+        "jeton_defini": bool(os.getenv("N8N_FALLBACK_TOKEN", "").strip()),
+        "dernier_statut": None if code == -1 else code,
+        "ok": code == 200,
+    }
 
 
 def est_une_vraie_question(texte: str) -> bool:
@@ -90,14 +121,20 @@ def demander(question: str, lang: str, profile: dict[str, Any]) -> str | None:
     requete = urllib.request.Request(
         _url(),
         data=charge,
-        headers={"Content-Type": "application/json", "User-Agent": "Aya/1.0"},
+        headers=_entetes(),
         method="POST",
     )
     try:
         with urllib.request.urlopen(requete, timeout=_delai()) as reponse:
             data = json.loads(reponse.read().decode("utf-8", "replace"))
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+    except urllib.error.HTTPError as erreur:
+        # 401/403 = jeton absent ou faux : on le note (sans jamais l'afficher) pour que Ndine le voie.
+        _dernier_statut["code"] = erreur.code
         return None
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        _dernier_statut["code"] = 0
+        return None
+    _dernier_statut["code"] = 200
 
     texte = (data.get("answer") or data.get("reponse") or "").strip()
     return _verifier(texte)

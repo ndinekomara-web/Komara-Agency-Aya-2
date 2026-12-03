@@ -115,6 +115,9 @@ def _rate_ok(key: str) -> bool:
     return True
 
 
+# Taille maximale d'un fichier envoyé par un client (photo, PDF, capture vidéo).
+LIMITE_FICHIER = env_int("UPLOAD_MAX_MO", 25) * 1024 * 1024
+
 # Anti-force brute : compteur par clé (IP), fenêtre glissante, indépendant de l'anti-spam client.
 _bruteforce: dict[str, list[float]] = {}
 _bruteforce_bloque: dict[str, float] = {}
@@ -440,6 +443,25 @@ class KnowledgeRequest(BaseModel):
     content: str = Field(min_length=5, max_length=4000)
 
 
+@app.get("/api/admin/n8n", dependencies=[Depends(require_admin)])
+def admin_n8n() -> dict:
+    """État du filet n8n : configuré ? jeton défini ? dernier appel réussi ? (aucun secret affiché)."""
+    import fallback_ia
+    etat = fallback_ia.etat()
+    code = etat["dernier_statut"]
+    if not etat["configure"]:
+        conseil = "Ajoute N8N_FALLBACK_URL (l'adresse du webhook n8n) dans les variables Railway."
+    elif code in (401, 403):
+        conseil = "n8n refuse le jeton. Vérifie N8N_FALLBACK_TOKEN (et N8N_FALLBACK_HEADER si ton webhook n'attend pas « Authorization »)."
+    elif code == 0:
+        conseil = "n8n ne répond pas (adresse fausse, workflow inactif, ou délai dépassé)."
+    elif code is None:
+        conseil = "Aucun appel pour l'instant : pose une question sans fiche à Aya pour tester."
+    else:
+        conseil = "Le filet n8n fonctionne." if etat["ok"] else f"n8n a répondu avec le code {code}."
+    return {**etat, "conseil": conseil}
+
+
 @app.get("/api/admin/status")
 def admin_status(request: Request) -> dict:
     """Permet à la page d'administration de savoir où elle en est."""
@@ -571,8 +593,11 @@ def get_portfolio() -> dict:
 async def upload(file: UploadFile = File(...), session_id: str = "") -> dict:
     """Photo ou fichier envoyé par un client (logo, produit, ancienne affiche)."""
     data = await file.read()
-    if len(data) > 8 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Fichier trop lourd (8 Mo maximum).")
+    if len(data) > LIMITE_FICHIER:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Fichier trop lourd ({len(data) // (1024 * 1024)} Mo). Maximum {LIMITE_FICHIER // (1024 * 1024)} Mo.",
+        )
     if not data:
         raise HTTPException(status_code=400, detail="Fichier vide.")
     session = session_id or "anonyme"
@@ -824,6 +849,7 @@ def client_config() -> dict:
     return {
         "app_name": APP_NAME,
         "default_language": DEFAULT_LANGUAGE,
+        "upload_max_mo": LIMITE_FICHIER // (1024 * 1024),
         "languages": SUPPORTED_LANGUAGES,
         "auth_required": bool(APP_ACCESS_TOKEN),
         "contact_whatsapp": os.getenv("KOMARA_WHATSAPP", "").strip(),
