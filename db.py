@@ -13,6 +13,8 @@ import os
 import sqlite3
 import threading
 import time
+from config import env_float, env_int
+
 from typing import Any, Iterable, Sequence
 
 from config import MEMORY_DIR, SQLITE_DB_PATH
@@ -149,9 +151,9 @@ _pool = None
 _pool_lock = threading.Lock()
 _sqlite_write_lock = threading.Lock()
 _local = threading.local()
-DB_POOL_MIN = int(os.getenv("DB_POOL_MIN", "1"))
-DB_POOL_MAX = int(os.getenv("DB_POOL_MAX", "20"))
-DB_WAIT_MAX = float(os.getenv("DB_WAIT_MAX", "10"))
+DB_POOL_MIN = env_int("DB_POOL_MIN", 1)
+DB_POOL_MAX = env_int("DB_POOL_MAX", 20)
+DB_WAIT_MAX = env_float("DB_WAIT_MAX", 10.0)
 
 
 def _make_pool():

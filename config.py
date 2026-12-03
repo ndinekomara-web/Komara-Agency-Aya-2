@@ -9,10 +9,38 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
+# --- Lecture tolérante des variables numériques -----------------------------------
+# Une variable mal saisie (« 0,65 » avec une virgule, espaces, guillemets, texte) ne doit
+# JAMAIS empêcher Aya de démarrer : on corrige ce qui est évident, sinon on garde la
+# valeur par défaut. C'est ce qui a fait tomber le déploiement du 3 décembre.
+def _brut(nom: str, defaut: str) -> str:
+    valeur = os.getenv(nom)
+    if valeur is None:
+        return defaut
+    return valeur.strip().strip("\"'").strip()
+
+
+def env_float(nom: str, defaut: float) -> float:
+    """Nombre décimal ; accepte la virgule française (« 0,65 »)."""
+    try:
+        return float(_brut(nom, str(defaut)).replace(",", ".").replace(" ", ""))
+    except ValueError:
+        return defaut
+
+
+def env_int(nom: str, defaut: int) -> int:
+    """Entier ; accepte « 15 », « 15.0 », « 15,0 » et ignore espaces et guillemets."""
+    try:
+        return int(float(_brut(nom, str(defaut)).replace(",", ".").replace(" ", "")))
+    except ValueError:
+        return defaut
+
+
 # === Application ===
 APP_NAME = os.getenv("APP_NAME", "Aya — Komara Agency")
 APP_HOST = os.getenv("APP_HOST", "0.0.0.0")
-APP_PORT = int(os.getenv("PORT", os.getenv("APP_PORT", "8000")))
+APP_PORT = env_int("PORT", env_int("APP_PORT", 8000))
 # Jeton d'accès facultatif : s'il est défini, l'application demande ce mot de
 # passe avant d'ouvrir la conversation (utile si elle est exposée en ligne).
 APP_ACCESS_TOKEN = os.getenv("APP_ACCESS_TOKEN", "").strip()
@@ -34,8 +62,8 @@ SUPPORTED_LANGUAGES = ["fr", "ar", "en"]
 
 # === RAG ===
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "paraphrase-multilingual-MiniLM-L12-v2")
-RAG_TOP_K = int(os.getenv("RAG_TOP_K", "3"))
-RAG_MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.65"))
+RAG_TOP_K = env_int("RAG_TOP_K", 3)
+RAG_MIN_SCORE = env_float("RAG_MIN_SCORE", 0.65)
 KNOWLEDGE_BASE_PATH = os.getenv("KNOWLEDGE_BASE_PATH", "./knowledge_base")
 # Moteur de recherche :
 #   auto   -> embeddings si sentence-transformers est installé, sinon mots-clés
@@ -44,8 +72,8 @@ KNOWLEDGE_BASE_PATH = os.getenv("KNOWLEDGE_BASE_PATH", "./knowledge_base")
 RAG_BACKEND = os.getenv("RAG_BACKEND", "auto").strip().lower()
 
 # === Performance ===
-MAX_CACHE_SIZE = int(os.getenv("MAX_CACHE_SIZE", "10000"))
-CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "86400"))
+MAX_CACHE_SIZE = env_int("MAX_CACHE_SIZE", 10000)
+CACHE_TTL_SECONDS = env_int("CACHE_TTL_SECONDS", 86400)
 SHEETS_LOG_ASYNC = True
 
 # === Chemins ===

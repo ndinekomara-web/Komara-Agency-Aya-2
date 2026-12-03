@@ -15,6 +15,7 @@ import logging
 import os
 import smtplib
 import urllib.request
+from config import env_int
 from email.message import EmailMessage
 
 import chat_store
@@ -41,7 +42,7 @@ def _email(title: str, body: str) -> None:
     host = os.getenv("SMTP_HOST", "").strip()
     if not to or not host:
         return
-    port = int(os.getenv("SMTP_PORT", "587"))
+    port = env_int("SMTP_PORT", 587)
     user = os.getenv("SMTP_USER", "")
     password = os.getenv("SMTP_PASSWORD", "")
     message = EmailMessage()

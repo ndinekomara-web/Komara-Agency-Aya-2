@@ -18,6 +18,8 @@ import time
 import os
 import secrets
 import uuid
+from config import env_float, env_int
+
 from pathlib import Path
 
 from fastapi import UploadFile, File, Depends, FastAPI, HTTPException, Request, Response
@@ -63,7 +65,7 @@ logger = logging.getLogger("aya.web")
 # La couche connaissance ne touche jamais la base directement : on lui branche ici
 # la lecture des fiches ajoutées depuis /admin.
 knowledge_source.set_loader(chat_store.knowledge_entries)
-ANSWER_TIMEOUT = float(os.getenv("ANSWER_TIMEOUT", "25"))
+ANSWER_TIMEOUT = env_float("ANSWER_TIMEOUT", 25.0)
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
@@ -76,8 +78,8 @@ chat_store.init_db()
 # ---------------------------------------------------------------------------
 # Temps de « réflexion » perçu : une réponse instantanée fait robot.
 # Bornes réglables sans redéployer le code.
-RESPONSE_DELAY_MIN = float(os.getenv("RESPONSE_DELAY_MIN", "3"))
-RESPONSE_DELAY_MAX = float(os.getenv("RESPONSE_DELAY_MAX", "8"))
+RESPONSE_DELAY_MIN = env_float("RESPONSE_DELAY_MIN", 3.0)
+RESPONSE_DELAY_MAX = env_float("RESPONSE_DELAY_MAX", 8.0)
 
 
 def _thinking_delay(reply: str) -> float:
@@ -96,7 +98,7 @@ def _thinking_delay(reply: str) -> float:
 
 # Anti-spam : quelques messages par minute et par session, jamais bloquant
 # pour un client normal.
-RATE_LIMIT = int(os.getenv("RATE_LIMIT_PER_MINUTE", "15"))
+RATE_LIMIT = env_int("RATE_LIMIT_PER_MINUTE", 15)
 _rate_seen: dict[str, list[float]] = {}
 
 

@@ -8,13 +8,15 @@ from __future__ import annotations
 import os
 import urllib.parse
 import urllib.request
+from config import env_float, env_int
+
 
 import chat_store
 
 ACTIF = os.getenv("IMAGES_IA", "1") not in ("0", "false", "False")
 MODELE = os.getenv("IMAGES_MODELE", "flux")
 BASE = os.getenv("IMAGES_BASE", "https://image.pollinations.ai/prompt/")
-DELAI = float(os.getenv("IMAGES_DELAI", "45"))
+DELAI = env_float("IMAGES_DELAI", 45.0)
 
 STYLE = (
     "professional graphic design, clean composition, high contrast, "

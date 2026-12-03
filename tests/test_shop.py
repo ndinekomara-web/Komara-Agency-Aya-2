@@ -1,9 +1,21 @@
 """Catalogue, panier et commande — parcours complet."""
 from fastapi.testclient import TestClient
 
+import pytest
+
 import app as aya
+import opening_hours
 
 client = TestClient(aya.app)
+
+
+@pytest.fixture(autouse=True)
+def _toujours_ouvert(monkeypatch):
+    """Ces parcours testent la commande, pas les horaires : ils ne dépendent plus de l'heure.
+
+    Sans ça, le test échouait la nuit (« on est fermé là ») alors que le code était bon.
+    """
+    monkeypatch.setattr(opening_hours, "is_open", lambda moment=None: True)
 
 
 def _say(text, session="shop-t"):

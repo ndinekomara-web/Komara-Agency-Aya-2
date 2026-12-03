@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+from config import env_float, env_int
+
 from zoneinfo import ZoneInfo
 
-OUVERTURE = int(os.getenv("OPEN_HOUR", "8"))
-FERMETURE = int(os.getenv("CLOSE_HOUR", "23"))
+OUVERTURE = env_int("OPEN_HOUR", 8)
+FERMETURE = env_int("CLOSE_HOUR", 23)
 TZ = os.getenv("APP_TZ", "Africa/Conakry")
 
 
