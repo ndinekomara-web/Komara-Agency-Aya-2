@@ -20,6 +20,7 @@ import time
 from typing import Any
 
 import db
+import text_norm
 
 # Étapes du tunnel, de la découverte au closing.
 STAGES = ("decouverte", "besoin", "offre", "devis", "closing", "client")
@@ -232,7 +233,7 @@ def all_profiles(limit: int = 100) -> list[dict[str, Any]]:
 
 # ------------------------------------------------------------ apprentissage
 def _norm(text: str) -> str:
-    return text.casefold()
+    return text_norm.simple(text)
 
 
 def learn(session_id: str, text: str, profile: dict[str, Any] | None = None) -> dict[str, Any]:

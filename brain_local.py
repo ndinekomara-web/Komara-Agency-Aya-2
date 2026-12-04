@@ -16,8 +16,8 @@ SERVICES = {
     "pack": ("un pack identité visuelle", aya_seed.PRICES["PACK_PREMIUM"], "en 3 à 5 jours"),
     "affiche": ("une affiche", aya_seed.PRICES["AFFICHE"], "en 24 à 48h"),
     "site": ("un site vitrine", aya_seed.PRICES["SITE"], "en 7 jours"),
-    "bot": ("un bot WhatsApp vendeur", aya_seed.PRICES.get("BOT_WHATSAPP", "100 €"), "en 5 à 7 jours"),
-    "telegram": ("un bot Telegram", "50 €", "en 2 à 3 jours"),
+    "bot": ("un bot WhatsApp vendeur", aya_seed.PRICES["BOT_WHATSAPP"], "en 5 à 7 jours"),
+    "telegram": ("un bot Telegram", aya_seed.PRICES["TELEGRAM"], "en 2 à 3 jours"),
     "retouche": ("une retouche photo", aya_seed.PRICES["RETOUCHE"], "en 24h"),
 }
 

@@ -56,6 +56,13 @@ def _schema() -> list[str]:
             )
             """,
             """
+            CREATE TABLE IF NOT EXISTS session_owners (
+                session_id TEXT PRIMARY KEY,
+                owner TEXT NOT NULL,
+                created_at DOUBLE PRECISION NOT NULL
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS leads (
                 id BIGSERIAL PRIMARY KEY,
                 session_id TEXT NOT NULL,
@@ -129,6 +136,13 @@ def _schema() -> list[str]:
             lang TEXT NOT NULL,
             title TEXT NOT NULL,
             content TEXT NOT NULL,
+            created_at REAL NOT NULL
+            )
+        """,
+        """
+            CREATE TABLE IF NOT EXISTS session_owners (
+            session_id TEXT PRIMARY KEY,
+            owner TEXT NOT NULL,
             created_at REAL NOT NULL
             )
         """,
@@ -209,6 +223,46 @@ def history(session_id: str, limit: int = 200) -> list[dict[str, Any]]:
         (session_id, limit),
     )
     return list(reversed(rows))
+
+
+def claim_session(session_id: str, owner: str) -> bool:
+    """Réserve une session à un navigateur. Faux si elle appartient déjà à un autre."""
+    if not session_id or not owner:
+        return False
+    init_db()
+    rows = db.run("SELECT owner FROM session_owners WHERE session_id = ?", (session_id,))
+    if rows:
+        return rows[0]["owner"] == owner
+    try:
+        db.run(
+            "INSERT INTO session_owners (session_id, owner, created_at) VALUES (?, ?, ?)",
+            (session_id, owner, time.time()),
+        )
+    except Exception:
+        # Deux navigateurs en même temps : le premier a gagné, on revérifie.
+        rows = db.run("SELECT owner FROM session_owners WHERE session_id = ?", (session_id,))
+        return bool(rows) and rows[0]["owner"] == owner
+    return True
+
+
+def owns_session(session_id: str, owner: str) -> bool:
+    """Vrai si ce navigateur possède cette session."""
+    if not session_id or not owner:
+        return False
+    init_db()
+    rows = db.run("SELECT owner FROM session_owners WHERE session_id = ?", (session_id,))
+    return bool(rows) and rows[0]["owner"] == owner
+
+
+def session_is_free(session_id: str) -> bool:
+    """Session sans propriétaire (créée avant cette règle) : le premier arrivé la prend."""
+    init_db()
+    return not db.run("SELECT 1 FROM session_owners WHERE session_id = ?", (session_id,))
+
+
+def release_session(session_id: str) -> None:
+    init_db()
+    db.run("DELETE FROM session_owners WHERE session_id = ?", (session_id,))
 
 
 def clear(session_id: str) -> int:

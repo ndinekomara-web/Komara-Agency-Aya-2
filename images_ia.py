@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import urllib.parse
 import urllib.request
-from config import env_float, env_int
+from config import env_float
 
 
 import chat_store

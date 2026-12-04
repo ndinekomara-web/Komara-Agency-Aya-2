@@ -14,12 +14,11 @@ import sales_guard
 import tracking
 import utils
 from utils import clean_text, is_secret_probe, GENERIC_MESSAGES
-from language_detector import detect_language, get_language
+from language_detector import detect_language
 from pending_question import get_pending, is_valid_answer, clear_pending
 from logical_steps import process_devis_step, get_flow_state, start_devis_flow
 from farewell_guard import is_farewell, get_farewell_response
 from sector_reply import get_sector_response
-import rag_engine
 import seed_engine
 import checkout
 import client_memory

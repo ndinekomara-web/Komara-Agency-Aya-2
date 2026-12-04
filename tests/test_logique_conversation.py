@@ -6,7 +6,6 @@ Aya ne doit ni redemander ce qui est déjà choisi, ni répondre à côté.
 import pytest
 
 import app as aya
-import chat_store
 import client_memory
 from fastapi.testclient import TestClient
 

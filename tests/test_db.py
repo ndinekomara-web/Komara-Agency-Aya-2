@@ -68,7 +68,6 @@ def test_session_upsert_keeps_language():
 
 def test_fallback_to_sqlite_keeps_app_alive(monkeypatch):
     """Une base distante injoignable ne doit pas empêcher l'application de tourner."""
-    import importlib
     import db as db_module
     import chat_store as store
 

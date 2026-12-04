@@ -303,7 +303,6 @@ def score_match(message: str, tags: list, questions: list) -> float:
         return 0.0
 
     norm_tags = [remove_accents(t.lower()) for t in tags]
-    norm_questions = [remove_accents(q.lower()) for q in questions]
 
     msg_words = set(norm_msg.split())
     score = 0.0
@@ -311,17 +310,14 @@ def score_match(message: str, tags: list, questions: list) -> float:
     # 1. Matching direct sur tags
     for tag in norm_tags:
         tag_words = tag.split()
-        tag_found = False
         for tw in tag_words:
             if tw in msg_words:
                 score += 2.0
-                tag_found = True
             else:
                 # 2. Fuzzy match sur mots du tag
                 for mw in msg_words:
                     if fuzzy_match(tw, mw, 0.75):
                         score += 1.0
-                        tag_found = True
                         break
         # Bonus si le tag complet est dans le message
         if tag in norm_msg:

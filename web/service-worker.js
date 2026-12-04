@@ -2,7 +2,7 @@
    Stratégie : le réseau d'abord pour la page et les scripts (on a toujours la
    dernière version quand on est en ligne), le cache seulement en secours hors
    ligne. Le nom du cache change à chaque version pour purger l'ancien. */
-const VERSION = "2026-11-20-1";
+const VERSION = "2026-12-04-1";
 const CACHE = "aya-shell-" + VERSION;
 const SHELL = [
   "/",

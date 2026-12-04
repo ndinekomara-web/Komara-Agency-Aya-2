@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import knowledge_source
 import re
-import unicodedata
+
+import text_norm
 from typing import Any
 
 import aya_seed
@@ -47,10 +48,7 @@ _index: dict[str, list[dict[str, Any]]] | None = None
 
 
 def _norm(text: str) -> str:
-    text = unicodedata.normalize("NFD", (text or "").casefold())
-    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
-    text = re.sub(r"[^a-z0-9\u0600-\u06ff]+", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
+    return text_norm.complete(text)
 
 
 # Intentions : formulations libres qui pointent vers une fiche existante du seed
@@ -88,12 +86,6 @@ def _words(text: str) -> set[str]:
 def _canon(text: str) -> str:
     """Message normalisé avec synonymes unifiés (pour le repli de recherche)."""
     return " ".join(_SYNONYMS.get(w, w) for w in _norm(text).split())
-
-
-def _lang_of(text: str) -> str:
-    if re.search(r"[\u0600-\u06ff]", text):
-        return "ar"
-    return "fr"
 
 
 def _build() -> dict[str, list[dict[str, Any]]]:

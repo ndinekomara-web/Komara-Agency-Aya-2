@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
-from config import env_float, env_int
+from config import env_int
 
 from zoneinfo import ZoneInfo
 

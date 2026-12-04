@@ -13,7 +13,7 @@ Améliorations:
    → "je veu un bot" matche "je veux un bot"
 """
 
-from typing import Any, List, Tuple, Set
+from typing import Any, List, Tuple
 import random
 import hashlib
 import json
@@ -88,22 +88,6 @@ def significant_token_count(text: str) -> int:
     """
     tokens = _tokenize(text)
     return len(tokens - STOP_WORDS)
-
-
-def _fuzzy_token_match(token: str, token_set: set[str], threshold: float = 0.75) -> bool:
-    """Vérifie si un token correspond approximativement à un token dans un set.
-
-    D'abord match exact (rapide), puis fuzzy si pas de match (tolérance fautes).
-    """
-    if token in token_set:
-        return True
-    # Fuzzy seulement pour les mots de 4+ lettres (sinon trop de faux positifs)
-    if len(token) < 4:
-        return False
-    for candidate in token_set:
-        if len(candidate) >= 4 and fuzzy_match(token, candidate, threshold):
-            return True
-    return False
 
 
 def _fuzzy_intersection(msg_tokens: set[str], kw_tokens: set[str]) -> set[str]:

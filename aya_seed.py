@@ -27,6 +27,8 @@ PRICES: dict[str, str] = {
     "SITE_COURT": os.getenv("PRICE_SITE_COURT", "250 €"),
     "RETOUCHE": os.getenv("PRICE_RETOUCHE", "10 €"),
     "PACK_PREMIUM": os.getenv("PRICE_PACK_PREMIUM", "150€"),
+    "BOT_WHATSAPP": os.getenv("PRICE_BOT_WHATSAPP", "100 €"),
+    "TELEGRAM": os.getenv("PRICE_TELEGRAM", "50 €"),
 }
 
 # Contact affiché aux clients : vient de la variable KOMARA_WHATSAPP.
@@ -142,7 +144,7 @@ SEED_QR: list[tuple[list[str], str]] = [
      "Excellent, je note tout. Et tu veux que le bot fasse quoi d'autre ? "
      "Prendre les commandes ? Envoyer la localisation ? Faire des relances ?"),
     (["prix bot", "prix du bot", "combien le bot"],
-     "Un bot WhatsApp vendeur, c'est 100 €, et il se rentabilise vite : tu ne "
+     f"Un bot WhatsApp vendeur, c'est {PRICES['BOT_WHATSAPP']}, et il se rentabilise vite : tu ne "
      "rates plus un client, même la nuit. On démarre par un devis gratuit ?"),
     (["oui lance", "oui lances", "ok lance"],
      "Parfait 🙌 Il me faut juste : 1. le nom de ta page 2. le numéro WhatsApp "
@@ -157,7 +159,7 @@ SEED_QR: list[tuple[list[str], str]] = [
      "business. Je te prépare la démo en 24h. Si tu valides la démo, tu "
      "payes. Sinon tu payes rien. Marché conclu ?"),
     (["c'est combien un bot complet", "c'est combien le bot complet"],
-     "Pour un bot complet comme tu veux : 100 € une seule fois, pas "
+     f"Pour un bot complet comme tu veux : {PRICES['BOT_WHATSAPP']} une seule fois, pas "
      "d'abonnement. Inclus : Installation + 200 phrases d'entraînement + "
      "support 7 jours. On te le livre en 24h avec démo. Tu veux qu'on le "
      "lance ?"),
@@ -197,9 +199,10 @@ SEED_QR: list[tuple[list[str], str]] = [
       "trop chère", "why so expensive", "it's too expensive", "too expensive",
       "es muy caro", "demasiado caro", "غالي جدا"],
      "Je comprends, chaque euro doit rapporter 🙏 Chez Komara Agency tout est "
-     "carré dès le départ : logo 50 € livré en 24h, affiche 30 €, site 50 €. "
+     f"carré dès le départ : logo {PRICES['LOGO']} livré en 24h, affiche {PRICES['AFFICHE']}, "
+     f"site vitrine {PRICES['SITE']}. "
      "Un seul visuel bien fait te ramène des clients des mois entiers. On peut "
-     "commencer petit et évoluer ensuite. Je te montre ce que 50 € fait pour "
+     f"commencer petit et évoluer ensuite. Je te montre ce que {PRICES['LOGO']} fait pour "
      "ton image ? (Oui / Non)"),
     # Boss 25/10 : version tunnel du boss (perte clients nuit + démo gratuite)
     (["je vais réfléchir", "je vais y réfléchir", "laisse moi réfléchir",
@@ -212,7 +215,7 @@ SEED_QR: list[tuple[list[str], str]] = [
      "Super, ça veut dire que tu prends ton image au sérieux 💪 Regarde juste "
      "ce qu'on fait différemment : livraison 24h garantie, fichiers HD + "
      "sources inclus, et un bot qui vend pour toi en parallèle. Garde ton "
-     "graphiste pour le gros travail, teste-nous sur une affiche à 30 € et "
+     f"graphiste pour le gros travail, teste-nous sur une affiche à {PRICES['AFFICHE']} et "
      "compare. On fait le test ? (Oui / Non)"),
     (["pas d'argent maintenant", "pas les moyens", "je n'ai pas de budget",
       "no money now", "no budget", "sin dinero"],
@@ -336,7 +339,7 @@ SEED_QR: list[tuple[list[str], str]] = [
 SEED_QR_ML: dict[str, list[tuple[list[str], str]]] = {
     "en": [
         (["how much does a website cost", "website cost", "website price", "how much for a website", "price of a website", "cost for a website", "what does a website cost", "how much is a website"],
-         "Let me be straight with you 💰\n\nAt KOMARA AGENCY 🇬🇳 we don't sell fixed prices, we sell RESULTS.\n\n👉 It depends on what you need:\n1️⃣ BOT / AI AGENT: from 50 € - it replaces 2 employees 24/7\n2️⃣ WEBSITE that sells: from 50 €\n3️⃣ PREMIUM LOGO + Brand kit: from 50 €\n4🏵️ FULL PACK (Bot + Website + Logo) = DEAL 🚀\n\nIt's not an expense, it's a machine that pays you back. One client and it's already profitable.\n\nType 'DEVIS' now and get your free quote in 2 minutes with N-Dine on WhatsApp\nJust tell me: BOT, WEBSITE or LOGO ?"),
+         f"Let me be straight with you 💰\n\nAt KOMARA AGENCY 🇬🇳 we don't sell fixed prices, we sell RESULTS.\n\n👉 It depends on what you need:\n1️⃣ BOT / AI AGENT: from {PRICES['BOT_WHATSAPP']} - it replaces 2 employees 24/7\n2️⃣ WEBSITE that sells: from {PRICES['SITE']}\n3️⃣ PREMIUM LOGO + Brand kit: from {PRICES['LOGO']}\n4🏵️ FULL PACK (Bot + Website + Logo) = DEAL 🚀\n\nIt's not an expense, it's a machine that pays you back. One client and it's already profitable.\n\nType 'DEVIS' now and get your free quote in 2 minutes with N-Dine on WhatsApp\nJust tell me: BOT, WEBSITE or LOGO ?"),
         (["hello", "hi", "hey", "good morning", "good evening", "hello aya", "hi aya"],
          "Hey 👋 I'm Aya, from Komara Agency. Tell me what you want to launch and we'll take care of it together."),
         (["what services do you offer", "your services", "services", "what do you do", "what do you offer", "what are your services"],
@@ -344,7 +347,7 @@ SEED_QR_ML: dict[str, list[tuple[list[str], str]]] = {
     ],
     "es": [
         (["cuanto cuesta un sitio web", "precio sitio web", "precio de un sitio web", "cuanto cuesta una pagina web", "precio pagina web"],
-         "Te lo digo claro 💰\n\nEn KOMARA AGENCY 🇬🇳 no vendemos precios fijos, vendemos RESULTADOS.\n\n👉 Depende de lo que necesitas:\n1️⃣ BOT / AGENTE IA: desde 50 € - reemplaza 2 empleados 24/7\n2️⃣ SITIO WEB que vende: desde 50 €\n3️⃣ LOGO PREMIUM + identidad: desde 50 €\n4🏵️ PACK COMPLETO (Bot + Sitio + Logo) = OFERTA 🚀\n\nNo es un gasto, es una máquina que te lo devuelve. Un solo cliente y ya está pagado.\n\nEscribe 'DEVIS' ahora y recibe tu presupuesto gratis en 2 minutos con N-Dine en WhatsApp\nDime solo: BOT, SITIO o LOGO ?"),
+         f"Te lo digo claro 💰\n\nEn KOMARA AGENCY 🇬🇳 no vendemos precios fijos, vendemos RESULTADOS.\n\n👉 Depende de lo que necesitas:\n1️⃣ BOT / AGENTE IA: desde {PRICES['BOT_WHATSAPP']} - reemplaza 2 empleados 24/7\n2️⃣ SITIO WEB que vende: desde {PRICES['SITE']}\n3️⃣ LOGO PREMIUM + identidad: desde {PRICES['LOGO']}\n4🏵️ PACK COMPLETO (Bot + Sitio + Logo) = OFERTA 🚀\n\nNo es un gasto, es una máquina que te lo devuelve. Un solo cliente y ya está pagado.\n\nEscribe 'DEVIS' ahora y recibe tu presupuesto gratis en 2 minutos con N-Dine en WhatsApp\nDime solo: BOT, SITIO o LOGO ?"),
         (["que servicios ofrecen", "sus servicios", "servicios", "que hacen", "que ofrecen", "cuales son sus servicios"],
          "Soy Aya, de KOMARA AGENCY 🇬🇳 Esto es lo que hacemos por ti:\n\n🚀 1. AUTOMATIZACIÓN Y AGENTES IA\n> Creo tu empleada IA que responde, vende y atiende en WhatsApp y Telegram 24/7. Tú duermes, ella vende.\n\n💻 2. DISEÑO WEB QUE VENDE\n> Nada de sitios muertos. Creamos sitios que convierten visitantes en clientes.\n\n🎨 3. DISEÑO Y LOGO PREMIUM\n> Logo, identidad y visuales que imponen tu marca.\n\n🎬 4. VIDEO Y CONTENIDO CON IA\n> Anuncios, Reels y vídeos profesionales generados con IA.\n\nEn resumen: convertimos tu negocio en una máquina de ventas automática.\n\nEscribe:\n1🏵️ para BOT / AGENTE IA\n2🏵️ para SITIO WEB\n3🏵️ para LOGO / VISUAL\n4🏵️ para un PRESUPUESTO completo"),
     ],

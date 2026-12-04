@@ -7,7 +7,7 @@ import ast
 import pathlib
 
 COUCHES = {
-    1: ["config", "db", "utils", "normalize_text", "language_detector", "phone_validation",
+    1: ["config", "db", "utils", "normalize_text", "text_norm", "language_detector", "phone_validation",
         "knowledge_source", "service_guard"],
     2: ["aya_seed", "seed_engine", "local_search", "rag_engine", "reranker", "brain_local",
         "sector_reply", "fallback_ia"],

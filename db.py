@@ -108,42 +108,6 @@ def _sqlite_connect() -> sqlite3.Connection:
 # ---------------------------------------------------------------------------
 # PostgreSQL
 # ---------------------------------------------------------------------------
-def _pg_connect(attempts: int = 3):
-    """Connexion PostgreSQL avec quelques tentatives (la base peut démarrer
-    après l'application sur Railway)."""
-    import psycopg2
-
-    last_error: Exception | None = None
-    for attempt in range(attempts):
-        try:
-            try:
-                connection = psycopg2.connect(_dsn(), connect_timeout=10)
-            except Exception as ssl_error:
-                # Base interne qui refuse le SSL malgré tout : on réessaie sans.
-                if "SSL" in str(ssl_error) and "sslmode=" in _dsn():
-                    logger.warning("SSL refusé par la base, nouvelle tentative sans SSL")
-                    connection = psycopg2.connect(
-                        _dsn().replace("sslmode=require", "sslmode=disable"),
-                        connect_timeout=10,
-                    )
-                else:
-                    raise
-            connection.autocommit = True
-            return connection
-        except Exception as exc:  # pragma: no cover - dépend du réseau
-            last_error = exc
-            wait = min(2 ** attempt, 3)
-            logger.warning(
-                "PostgreSQL indisponible (tentative %s/%s) : %s — nouvelle tentative dans %ss",
-                attempt + 1,
-                attempts,
-                exc,
-                wait,
-            )
-            time.sleep(wait)
-    raise RuntimeError(f"Connexion PostgreSQL impossible : {last_error}")
-
-
 # ---------------------------------------------------------------------------
 # Pool de connexions : indispensable au grand nombre de clients simultanés
 # ---------------------------------------------------------------------------

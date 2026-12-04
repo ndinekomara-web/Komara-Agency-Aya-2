@@ -15,6 +15,8 @@ déjà écrites par l'équipe.
 from __future__ import annotations
 
 import os
+
+import text_norm
 import re
 import random
 from typing import Any
@@ -94,7 +96,7 @@ _WAIT_LINK = re.compile(r"[^.!?\n]*\ben\s+attendant\s+le\s+lien\b[^.!?\n]*[.!?]?
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"[^\w\s']", " ", text.casefold()).strip()
+    return text_norm.sans_ponctuation(text)
 
 
 def is_confirmation(text: str) -> bool:
@@ -447,13 +449,6 @@ def _repeat_answer(profile: dict[str, Any], topic_key: str, title: str, body: st
         profile, avoid=profile.get("last_question", "")
     )
     return _one_question_only(f"{body}{follow}")
-
-
-def _already_covered(profile: dict[str, Any], title: str) -> str:
-    """Le client repose un sujet déjà traité : on enchaîne, sans radoter."""
-    name = profile.get("name", "")
-    lead = f"On en a parlé, {name}." if name else "On en a déjà parlé 😊"
-    return f"{lead} {next_question(profile)}"
 
 
 # --------------------------------------------------- confirmation seule
@@ -918,7 +913,6 @@ def _to_second_person(text: str) -> str:
 def _activity_phrase(text: str, sector: str) -> str:
     """Reprend l'activité du client avec ses mots, à la 2e personne, sans phrase bancale."""
     clean = text.strip(" .!?,;")
-    low = clean.casefold()
 
     # « je crée / je vends / je fais / je gère X » -> « tu crées / vends / fais / gères X »
     verbs = {"crée": "crées", "cree": "crées", "vends": "vends", "vend": "vends", "fais": "fais",

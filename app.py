@@ -30,6 +30,8 @@ from starlette.concurrency import run_in_threadpool
 
 import catalogue
 import chat_store
+from message_router import route_message
+import client_memory
 import db
 import invoices
 import notify
@@ -45,7 +47,6 @@ from config import (
     SUPPORTED_LANGUAGES,
 )
 from language_detector import change_language, detect_language, get_language
-from message_router import handle_greeting, route_message
 import appointments
 import backup
 import extras
@@ -290,17 +291,24 @@ async def _demarrer_taches() -> None:
 
 
 @app.get("/api/health")
-def health() -> dict:
-    return {
+def health(request: Request) -> dict:
+    """État du service. Les détails techniques (base, recherche) restent à l'admin."""
+    etat = {
         "status": "ok",
         "app": APP_NAME,
-        "database": db.stats(),
-        "auth": bool(APP_ACCESS_TOKEN),
-        "rag": rag_engine.stats(),
         "version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:7],
-        "database": db.describe(),
-        "store": chat_store.stats(),
     }
+    if has_admin_token(request) or is_admin(request):
+        etat.update(
+            {
+                "database": db.describe(),
+                "database_stats": db.stats(),
+                "rag": rag_engine.stats(),
+                "store": chat_store.stats(),
+                "auth": bool(APP_ACCESS_TOKEN),
+            }
+        )
+    return etat
 
 
 @app.post("/api/admin/pin")
@@ -366,7 +374,7 @@ def login(payload: LoginRequest, request: Request, response: Response) -> dict:
 
 
 @app.post("/api/chat", dependencies=[Depends(require_access)])
-async def chat(payload: ChatRequest) -> dict:
+async def chat(payload: ChatRequest, request: Request, response: Response) -> dict:
     text = payload.message.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Message vide.")
@@ -377,7 +385,7 @@ async def chat(payload: ChatRequest) -> dict:
             detail="Trop de messages d'un coup. Patiente une minute, je réponds à tout.",
         )
 
-    session_id = payload.session_id or str(uuid.uuid4())
+    session_id = _session_du_client(request, response, payload.session_id)
     if payload.lang in SUPPORTED_LANGUAGES:
         change_language(session_id, payload.lang)
 
@@ -425,15 +433,79 @@ async def chat(payload: ChatRequest) -> dict:
     }
 
 
+def _jeton_navigateur(request: Request, response: Response) -> str:
+    """Jeton anonyme qui identifie CE navigateur (aucune donnée personnelle).
+
+    C'est lui, et pas l'IP, qui dit à qui appartient une conversation. Posé une fois,
+    il revient à chaque visite : le client retrouve ses conversations, et lui seul.
+    """
+    jeton = (request.cookies.get("aya_owner") or "").strip()
+    if jeton and len(jeton) >= 20:
+        return jeton
+    jeton = secrets.token_urlsafe(32)
+    response.set_cookie(
+        "aya_owner",
+        jeton,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+        max_age=60 * 60 * 24 * 180,
+    )
+    return jeton
+
+
+def _session_du_client(request: Request, response: Response, demandee: str | None) -> str:
+    """La session à utiliser pour ce message.
+
+    - Admin : la session qu'il indique (support).
+    - Session libre (créée avant cette règle) : ce navigateur la prend.
+    - Session d'un autre navigateur : on ne l'ouvre pas, on en crée une neuve.
+    """
+    demandee = (demandee or "").strip()
+    if has_admin_token(request) or is_admin(request):
+        return demandee or str(uuid.uuid4())
+    jeton = _jeton_navigateur(request, response)
+    if not demandee:
+        session_id = str(uuid.uuid4())
+        chat_store.claim_session(session_id, jeton)
+        return session_id
+    if chat_store.owns_session(demandee, jeton):
+        return demandee
+    if chat_store.session_is_free(demandee) and chat_store.claim_session(demandee, jeton):
+        return demandee
+    # Appartient à quelqu'un d'autre : on n'y touche pas, on repart sur du neuf.
+    session_id = str(uuid.uuid4())
+    chat_store.claim_session(session_id, jeton)
+    return session_id
+
+
+def _session_autorisee(request: Request, response: Response, session_id: str) -> bool:
+    """Un client ne lit et n'efface que SES conversations. L'admin peut tout voir."""
+    if has_admin_token(request) or is_admin(request):
+        return True
+    jeton = _jeton_navigateur(request, response)
+    if chat_store.owns_session(session_id, jeton):
+        return True
+    # Session héritée d'avant la règle : le premier navigateur qui la lit la prend.
+    return chat_store.session_is_free(session_id) and chat_store.claim_session(session_id, jeton)
+
+
 @app.get("/api/history", dependencies=[Depends(require_access)])
-def history(session_id: str, limit: int = 100) -> dict:
+def history(request: Request, response: Response, session_id: str, limit: int = 100) -> dict:
     limit = max(1, min(limit, 500))
+    # Session d'un autre client : liste vide, sans rien révéler.
+    if not _session_autorisee(request, response, session_id):
+        return {"messages": []}
     return {"messages": chat_store.history(session_id, limit)}
 
 
 @app.post("/api/reset", dependencies=[Depends(require_access)])
-def reset(payload: SessionRequest) -> dict:
+def reset(payload: SessionRequest, request: Request, response: Response) -> dict:
+    # Effacer la conversation d'un autre client est refusé.
+    if not _session_autorisee(request, response, payload.session_id):
+        raise HTTPException(status_code=403, detail="Cette conversation n'est pas la tienne.")
     removed = chat_store.clear(payload.session_id)
+    chat_store.release_session(payload.session_id)
     return {"removed": removed}
 
 
@@ -496,7 +568,7 @@ def admin_delete_knowledge(entry_id: int) -> dict:
     return {"removed": removed}
 
 
-@app.get("/api/catalogue")
+@app.get("/api/catalogue", dependencies=[Depends(require_access)])
 def public_catalogue() -> dict:
     """Offres et prix publics (aucune donnée client)."""
     return {"products": catalogue.products()}
@@ -590,7 +662,7 @@ def get_portfolio() -> dict:
 
 
 @app.post("/api/upload", dependencies=[Depends(require_access)])
-async def upload(file: UploadFile = File(...), session_id: str = "") -> dict:
+async def upload(request: Request, response: Response, file: UploadFile = File(...), session_id: str = "") -> dict:
     """Photo ou fichier envoyé par un client (logo, produit, ancienne affiche)."""
     data = await file.read()
     if len(data) > LIMITE_FICHIER:
@@ -600,7 +672,7 @@ async def upload(file: UploadFile = File(...), session_id: str = "") -> dict:
         )
     if not data:
         raise HTTPException(status_code=400, detail="Fichier vide.")
-    session = session_id or "anonyme"
+    session = _session_du_client(request, response, session_id) or "anonyme"
     upload_id = chat_store.add_upload(session, file.filename or "fichier", file.content_type or "", data)
     notify.file_received(session, file.filename or "fichier")
 
@@ -650,7 +722,6 @@ def my_upload(upload_id: int, session_id: str = ""):
 @app.get("/api/admin/uploads", dependencies=[Depends(require_admin)])
 def admin_uploads(limit: int = 50) -> dict:
     """Fichiers reçus, avec le client tel qu'Aya l'a appris dans la conversation."""
-    import client_memory
 
     files = chat_store.uploads(max(1, min(limit, 200)))
     for file in files:

@@ -1,7 +1,6 @@
 """Tests de l'application web autonome (aucune dépendance Telegram)."""
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 import app as aya
@@ -22,12 +21,14 @@ def test_no_telegram_dependency():
 
 
 def test_health():
+    """Public : l'état et la version. Le détail technique (base, recherche) reste à l'admin."""
     response = client.get("/api/health")
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["rag"]["backend"] in {"embed", "keyword"}
-    assert body["rag"]["sections"] > 0
+    assert body["version"]
+    for secret in ("rag", "database", "database_stats", "store", "auth"):
+        assert secret not in body, f"{secret} ne doit pas être public"
 
 
 def test_config_and_shell():

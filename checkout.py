@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 
 import catalogue
-import chat_store
 import notify
 from pending_question import clear_pending, get_pending, set_pending
 
