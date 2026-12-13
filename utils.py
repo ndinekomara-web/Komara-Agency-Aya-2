@@ -90,8 +90,11 @@ _FR_MARKERS = (
     " c'est ", " est ", " combien", " quel ", " quelle ", " pour ", " avec ",
     " svp", " stp", " merci", " veux ", " veut ", " besoin ", " coûte", " coute",
 )
-_EN_MARKERS = (" the ", " a ", " an ", " how ", " much", " what ", " i want", " need ", " price", " cost",
+_EN_MARKERS = (" the ", " an ", " how ", " much", " what ", " i want", " need ", " price", " cost",
                "hello", "hey", "thanks", "please", "i am", "i'm")
+# « a » est un article anglais ET la préposition française « à » écrite sans accent
+# (« A vendre », « a Conakry »). Il ne compte que dans une vraie phrase anglaise.
+_EN_SALUTATIONS = {"hi", "hi!", "hello", "hello!", "hey", "hey!", "yo", "howdy", "good morning", "good evening"}
 _ES_MARKERS = (" cuanto", " precio", " quiero", " necesito", " pagina", " sitio ", " hola", " gracias")
 
 
@@ -107,7 +110,11 @@ def detect_language_simple(text: str) -> str:
     # donc un marqueur fort doit gagner avant les mots-outils français.
     if any(marker in low for marker in _ES_MARKERS):
         return "es"
+    if low.strip().rstrip("!.?") in {x.rstrip("!") for x in _EN_SALUTATIONS}:
+        return "en"
     if any(marker in low for marker in _EN_MARKERS):
+        return "en"
+    if " a " in low and any(w in words for w in ("the", "is", "are", "and", "my", "your", "you", "want", "need")):
         return "en"
     if any(marker in low for marker in _FR_MARKERS):
         return "fr"

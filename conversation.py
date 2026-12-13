@@ -361,6 +361,7 @@ def build_reply(
     answer: str,
     *,
     first_message: bool = False,
+    lang: str = "fr",
 ) -> str:
     """Compose la réponse finale à partir d'une fiche du seed."""
     # Fiche « ancien client » servie à quelqu'un qu'on ne connaît pas : on
@@ -391,7 +392,9 @@ def build_reply(
     memory.mark_said(profile, topic_key)
     advance_stage(profile, topic_key)
 
-    if not has_question(body):
+    # Les relances sont écrites en français : jamais collées à une réponse en anglais,
+    # en espagnol ou en arabe (message à moitié traduit).
+    if lang == "fr" and not has_question(body):
         follow = _topic_followup(topic_title) or next_question(
             profile, avoid=profile.get("last_question", "")
         )
@@ -932,6 +935,12 @@ def _activity_phrase(text: str, sector: str) -> str:
     if m and len(m.group(1).split()) <= 6:
         return f"Tu es {_to_second_person(m.group(1))}, c'est noté. "
 
+    # « Je dis un chatbot », « je veux un site », « je pense à… » : une prise de parole ou
+    # un souhait, jamais une activité. On ne la recopie pas comme si c'était son métier.
+    if re.match(r"^(je|j['’]|moi|on)\s*(dis|veux|voudrais|souhaite|aimerais|pense|cherche|"
+                r"parle|demande|prefere|préfère|choisis|prends|prend|vais)\b", clean, flags=re.I):
+        return ""
+
     # Réponse courte (« la mode », « coach sportif », « restaurant »)
     if 0 < len(clean.split()) <= 4:
         return f"{_to_second_person(clean).capitalize()}, c'est noté. "
@@ -1329,3 +1338,66 @@ def reply_abandon(profile: dict[str, Any]) -> str:
             "je suis là. Sinon, dis-moi ce dont tu as besoin d'autre."
         )
     return "Pas de souci, c'est oublié 😊 Si tu as besoin de quelque chose plus tard, je suis là."
+
+
+# ---------------------------------------- capacité « tu peux me générer une image ? »
+_RX_CAPACITE_IMAGE = re.compile(
+    r"\b(tu peux|vous pouvez|peux tu|peux-tu|pouvez vous|pouvez-vous|est ce que tu peux|"
+    r"tu sais|vous savez|sais tu|sais-tu|tu fais|vous faites|t.es capable)\b"
+)
+_RX_VERBE_IMAGE = re.compile(
+    r"\b(genere|generer|creer|cree|faire|fais|dessiner|dessine|produire|concevoir)\b"
+)
+_RX_OBJET_IMAGE = re.compile(
+    r"\b(image|images|photo|photos|illustration|illustrations|dessin|dessins|visuel|visuels|"
+    r"logo|logos|affiche|affiches|flyer|flyers|banniere|bannieres|poster|posters|design)\b"
+)
+# Un type précis est déjà cité : la création directe s'en charge, on ne pose pas la question.
+_RX_TYPE_PRECIS = re.compile(r"\b(logo|logos|affiche|affiches|flyer|flyers|poster|posters|banniere|bannieres)\b")
+
+
+def is_image_capacity_question(text: str) -> bool:
+    """« Tu peux me générer une image ? » : le client demande si on sait faire, sans préciser quoi."""
+    import unicodedata
+    norm = "".join(c for c in unicodedata.normalize("NFD", _norm(text)) if unicodedata.category(c) != "Mn")
+    if not norm or len(norm.split()) > 14:
+        return False
+    return bool(
+        _RX_CAPACITE_IMAGE.search(norm) and _RX_VERBE_IMAGE.search(norm)
+        and _RX_OBJET_IMAGE.search(norm) and not _RX_TYPE_PRECIS.search(norm)
+    )
+
+
+def reply_image_capacity(profile: dict[str, Any]) -> str:
+    """Oui, on le fait : on demande le type de visuel pour lancer une première piste."""
+    profile["last_question"] = "Tu veux un logo, une affiche ou un visuel pour tes réseaux ?"
+    return (
+        "Oui, bien sûr 🎨 On crée des logos, des affiches et des visuels pour les réseaux sociaux, "
+        "et je peux te proposer une première piste tout de suite.\n\n"
+        "Tu veux un logo, une affiche ou un visuel pour tes réseaux ? "
+        "Dis-moi aussi pour quelle activité."
+    )
+
+
+# ------------------------------------------------------- commandes « /quelquechose »
+def is_slash_command(text: str) -> bool:
+    """Un mot collé à une barre oblique (« /google », « /start ») : une commande, pas une phrase."""
+    t = (text or "").strip()
+    return bool(re.fullmatch(r"/[A-Za-z0-9_@-]{1,32}(\s+\S.*)?", t)) and len(t) <= 80
+
+
+def reply_slash_command(text: str) -> str:
+    """Aya n'a pas de commandes cachées : on le dit simplement et on remet sur le chemin."""
+    cmd = (text or "").strip().split()[0].lower()
+    if cmd in ("/start", "/menu", "/aide", "/help"):
+        return (
+            "Je suis là 😊 Voici ce que je peux faire pour toi :\n\n"
+            "1. Un bot WhatsApp ou Telegram qui vend à ta place\n"
+            "2. Un site vitrine ou une boutique en ligne\n"
+            "3. Un logo, une affiche ou des visuels\n\n"
+            "Dis-moi simplement ce que tu veux lancer, avec tes mots."
+        )
+    return (
+        "Je n'ai pas de commande de ce type 😊 Écris-moi simplement ce que tu veux, avec tes mots : "
+        "un bot, un site, un logo ou une affiche, et je m'en occupe."
+    )

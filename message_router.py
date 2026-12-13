@@ -327,6 +327,14 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         if repete:
             return reply(repete)
 
+    # 3d-slash. « /google », « /start » : une commande, pas une phrase. On répond utilement.
+    if conversation.is_slash_command(text):
+        return reply(conversation.reply_slash_command(text))
+
+    # 3d-capacite. « Tu peux me générer une image ? » : oui, et on demande quel visuel.
+    if lang == "fr" and conversation.is_image_capacity_question(text):
+        return reply(conversation.reply_image_capacity(profile))
+
     # 3d-abandon. « oublie », « laisse tomber » : on lâche le sujet, on n'insiste pas.
     if lang == "fr" and conversation.is_abandon(text):
         return reply(conversation.reply_abandon(profile))
@@ -394,7 +402,7 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
             topic = title or seed_hit["answer"][:40]
             return reply(
                 conversation.build_reply(
-                    profile, topic, title, seed_hit["answer"], first_message=False
+                    profile, topic, title, seed_hit["answer"], first_message=False, lang=lang
                 )
             )
 
