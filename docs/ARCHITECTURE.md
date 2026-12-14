@@ -27,8 +27,9 @@ dépend de l'interface.
 
 5. Fonctions métier : `appointments.py`, `followups.py`, `backup.py`,
    `notify.py`, `images_ia.py`, `files_kind.py`, `opening_hours.py`,
-   `extras.py`, `scheduler.py`. Le modèle local (Termux) est appelé par
-   `llm_local.py`, uniquement si `LLM_LOCAL_URL` est réglé.
+   `extras.py`, `scheduler.py`. Le modèle local (Ollama sur le téléphone, modèle « aya »)
+   est appelé par `llm_local.py` sur `/api/chat`, uniquement si `LLM_LOCAL_URL` est réglé
+   dans Railway (jamais dans le dépôt).
 
 6. Interface : `app.py` (API FastAPI), `web/` (interface et /admin),
    `tests/` (vérification).

@@ -43,11 +43,17 @@ def _token() -> str:
 
 
 def _modele() -> str:
-    return os.getenv("LLM_LOCAL_MODEL", "aya-local").strip()
+    return os.getenv("LLM_LOCAL_MODEL", "aya").strip()
 
 
 def _delai() -> float:
-    return env_float("LLM_LOCAL_TIMEOUT", 6.0)
+    # Ollama sur téléphone est plus lent qu'un serveur : 8 s par défaut.
+    return env_float("LLM_LOCAL_TIMEOUT", 8.0)
+
+
+def _api() -> str:
+    """ollama | openai | auto. « auto » essaie Ollama puis l'API compatible OpenAI."""
+    return (os.getenv("LLM_LOCAL_API", "auto").strip().lower() or "auto")
 
 
 def disponible() -> bool:
@@ -60,6 +66,7 @@ def etat() -> dict[str, Any]:
     return {
         "configure": disponible(),
         "modele": _modele(),
+        "api": _api(),
         "delai_s": _delai(),
         "concurrence": _APPELS_MAX,
         "dernier_ms": _dernier_ms,
@@ -145,6 +152,45 @@ def _messages(question: str, lang: str, profile: dict[str, Any] | None) -> list[
     ]
 
 
+def _entetes() -> dict[str, str]:
+    entetes = {"Content-Type": "application/json", "Accept": "application/json"}
+    if _token():
+        entetes["Authorization"] = f"Bearer {_token()}"
+    return entetes
+
+
+def _poster(chemin: str, charge: dict[str, Any]) -> dict[str, Any]:
+    requete = urllib.request.Request(
+        f"{_url()}{chemin}", data=json.dumps(charge).encode("utf-8"),
+        headers=_entetes(), method="POST",
+    )
+    with urllib.request.urlopen(requete, timeout=_delai()) as reponse:
+        return json.loads(reponse.read().decode("utf-8", "replace"))
+
+
+def _appeler_ollama(question: str, lang: str, profile: dict[str, Any] | None) -> str:
+    """API native d'Ollama : POST /api/chat, réponse dans message.content."""
+    charge = _poster("/api/chat", {
+        "model": _modele(),
+        "messages": _messages(question, lang, profile),
+        "stream": False,
+        "options": {"temperature": 0.4, "num_predict": 220},
+    })
+    return ((charge.get("message") or {}).get("content") or "")
+
+
+def _appeler_openai(question: str, lang: str, profile: dict[str, Any] | None) -> str:
+    """API compatible OpenAI (/v1/chat/completions) : llama-server, LM Studio, etc."""
+    charge = _poster("/v1/chat/completions", {
+        "model": _modele(),
+        "messages": _messages(question, lang, profile),
+        "temperature": 0.4,
+        "max_tokens": 220,
+        "stream": False,
+    })
+    return (((charge.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+
+
 def demander(question: str, lang: str = "fr", profile: dict[str, Any] | None = None) -> str | None:
     """Interroge le modèle local. Renvoie None si indisponible, lent ou hors règles."""
     global _derniere_erreur, _dernier_ms
@@ -154,20 +200,19 @@ def demander(question: str, lang: str = "fr", profile: dict[str, Any] | None = N
         return None  # téléphone déjà occupé : on ne fait pas la queue, Aya répond seule.
     debut = time.monotonic()
     try:
-        corps = json.dumps({
-            "model": _modele(),
-            "messages": _messages(question, lang, profile),
-            "temperature": 0.4,
-            "max_tokens": 220,
-            "stream": False,
-        }).encode("utf-8")
-        entetes = {"Content-Type": "application/json", "Accept": "application/json"}
-        if _token():
-            entetes["Authorization"] = f"Bearer {_token()}"
-        requete = urllib.request.Request(f"{_url()}/v1/chat/completions", data=corps, headers=entetes, method="POST")
-        with urllib.request.urlopen(requete, timeout=_delai()) as reponse:
-            charge = json.loads(reponse.read().decode("utf-8", "replace"))
-        texte = (charge.get("choices") or [{}])[0].get("message", {}).get("content", "")
+        api = _api()
+        if api == "openai":
+            texte = _appeler_openai(question, lang, profile)
+        elif api == "ollama":
+            texte = _appeler_ollama(question, lang, profile)
+        else:
+            # auto : Ollama d'abord, puis l'API compatible OpenAI si l'adresse n'est pas Ollama.
+            try:
+                texte = _appeler_ollama(question, lang, profile)
+            except urllib.error.HTTPError as exc:
+                if exc.code not in (404, 405):
+                    raise
+                texte = _appeler_openai(question, lang, profile)
         texte = re.sub(r"^\s*(aya|assistante)\s*:\s*", "", (texte or "").strip(), flags=re.I).strip()
         _derniere_erreur = "" if reponse_acceptable(texte, lang) else "réponse hors règles"
         return texte if reponse_acceptable(texte, lang) else None

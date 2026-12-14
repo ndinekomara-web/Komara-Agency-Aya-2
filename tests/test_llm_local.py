@@ -12,13 +12,25 @@ import opening_hours
 
 
 class _FauxModele(BaseHTTPRequestHandler):
-    reponse = "Un bot WhatsApp, c'est exactement ce qu'on fait. Tu vends quoi ?"
+    """Faux Ollama : répond en /api/chat (format natif) et /v1/chat/completions."""
+    BONNE = "Un bot WhatsApp, c'est exactement ce qu'on fait. Tu vends quoi ?"
+    reponse = BONNE
+    ollama_disponible = True
     derniere_requete: dict = {}
+    derniers_chemins: list = []
 
     def do_POST(self):  # noqa: N802
         taille = int(self.headers.get("Content-Length", 0))
         _FauxModele.derniere_requete = json.loads(self.rfile.read(taille) or b"{}")
-        corps = json.dumps({"choices": [{"message": {"content": _FauxModele.reponse}}]}).encode()
+        _FauxModele.derniers_chemins.append(self.path)
+        if self.path == "/api/chat":
+            if not _FauxModele.ollama_disponible:
+                self.send_response(404)
+                self.end_headers()
+                return
+            corps = json.dumps({"message": {"role": "assistant", "content": _FauxModele.reponse}}).encode()
+        else:
+            corps = json.dumps({"choices": [{"message": {"content": _FauxModele.reponse}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(corps)))
@@ -35,6 +47,10 @@ def faux_modele(monkeypatch):
     threading.Thread(target=serveur.serve_forever, daemon=True).start()
     monkeypatch.setenv("LLM_LOCAL_URL", f"http://127.0.0.1:{serveur.server_port}")
     monkeypatch.setenv("LLM_LOCAL_TIMEOUT", "3")
+    monkeypatch.setenv("LLM_LOCAL_MODEL", "aya")
+    _FauxModele.ollama_disponible = True
+    _FauxModele.derniers_chemins = []
+    _FauxModele.reponse = _FauxModele.BONNE  # chaque test repart d'une réponse saine
     monkeypatch.setattr(aya, "APP_ACCESS_TOKEN", "")
     monkeypatch.setattr(aya, "RESPONSE_DELAY_MIN", 0.0)
     monkeypatch.setattr(aya, "RESPONSE_DELAY_MAX", 0.0)
@@ -116,3 +132,25 @@ def test_l_etat_ne_montre_aucun_secret(faux_modele, monkeypatch):
     etat = llm_local.etat()
     assert etat["configure"] is True
     assert "secret-interdit" not in json.dumps(etat)
+
+
+def test_le_modele_par_defaut_est_aya(monkeypatch):
+    monkeypatch.delenv("LLM_LOCAL_MODEL", raising=False)
+    assert llm_local._modele() == "aya"
+
+
+def test_appel_natif_ollama(faux_modele, say):
+    """Ollama est appelé sur /api/chat avec le modèle « aya »."""
+    rep = say("Est-ce que vous réparez des ordinateurs portables ?", "llm-ollama")
+    assert "bot WhatsApp" in rep, rep
+    assert "/api/chat" in _FauxModele.derniers_chemins
+    assert _FauxModele.derniere_requete["model"] == "aya"
+    assert _FauxModele.derniere_requete["stream"] is False
+
+
+def test_bascule_vers_l_api_openai_si_pas_ollama(faux_modele, say):
+    """Une adresse sans /api/chat (llama-server, LM Studio) reste utilisable."""
+    _FauxModele.ollama_disponible = False
+    rep = say("Vous faites de la formation en bureautique ?", "llm-openai")
+    assert "bot WhatsApp" in rep, rep
+    assert _FauxModele.derniers_chemins[-1] == "/v1/chat/completions"
