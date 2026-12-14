@@ -46,6 +46,16 @@ def _modele() -> str:
     return os.getenv("LLM_LOCAL_MODEL", "aya").strip()
 
 
+def _maintien() -> str:
+    """Durée pendant laquelle Ollama garde le modèle en mémoire (évite les rechargements)."""
+    return os.getenv("LLM_LOCAL_KEEP_ALIVE", "30m").strip() or "30m"
+
+
+def _contexte() -> int:
+    """Fenêtre de contexte : bornée, un téléphone a peu de RAM."""
+    return env_int("LLM_LOCAL_CTX", 2048)
+
+
 def _delai() -> float:
     # Ollama sur téléphone est plus lent qu'un serveur : 8 s par défaut.
     return env_float("LLM_LOCAL_TIMEOUT", 8.0)
@@ -66,6 +76,7 @@ def etat() -> dict[str, Any]:
     return {
         "configure": disponible(),
         "modele": _modele(),
+        "contexte": _contexte(),
         "api": _api(),
         "delai_s": _delai(),
         "concurrence": _APPELS_MAX,
@@ -174,7 +185,8 @@ def _appeler_ollama(question: str, lang: str, profile: dict[str, Any] | None) ->
         "model": _modele(),
         "messages": _messages(question, lang, profile),
         "stream": False,
-        "options": {"temperature": 0.4, "num_predict": 220},
+        "keep_alive": _maintien(),
+        "options": {"temperature": 0.4, "num_predict": 220, "num_ctx": _contexte()},
     })
     return ((charge.get("message") or {}).get("content") or "")
 
