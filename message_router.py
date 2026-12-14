@@ -7,6 +7,7 @@ import appointments
 import brain_local
 import files_kind
 import images_ia
+import llm_local
 import opening_hours
 import followups
 import sales_guard
@@ -419,7 +420,19 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         # profil sauvegardé. Avant, ce chemin ne retenait rien et la suite perdait le fil.
         return reply(conversation.clean_answer(rag_response))
 
-    # 9. Aucune fiche ne répond : on reprend le fil, sinon on propose nos services.
+    # 9. Modèle local (téléphone, optionnel) : seulement si le lien est réglé.
+    #    Délai court et appels limités : téléphone éteint = Aya répond quand même.
+    if llm_local.disponible():
+        locale = llm_local.demander(user_text, lang, profile)
+        if locale:
+            locale = utils.never_say_robot(locale, lang)
+            conversation.remember_question(profile, locale)
+            profile["derniere_reponse"] = locale[-800:]
+            client_memory.save(str(chat_id), profile)
+            bot_send_func(chat_id, locale)
+            return True
+
+    # 10. Aucune fiche ne répond : on reprend le fil, sinon on propose nos services.
     if lang == "fr":
         reprise = conversation.reprise_du_fil(profile)
         if reprise:

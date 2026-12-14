@@ -1,0 +1,118 @@
+"""Le modèle local (Termux) : optionnel, jamais bloquant, jamais hors règles."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app as aya
+import llm_local
+import opening_hours
+
+
+class _FauxModele(BaseHTTPRequestHandler):
+    reponse = "Un bot WhatsApp, c'est exactement ce qu'on fait. Tu vends quoi ?"
+    derniere_requete: dict = {}
+
+    def do_POST(self):  # noqa: N802
+        taille = int(self.headers.get("Content-Length", 0))
+        _FauxModele.derniere_requete = json.loads(self.rfile.read(taille) or b"{}")
+        corps = json.dumps({"choices": [{"message": {"content": _FauxModele.reponse}}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(corps)))
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture()
+def faux_modele(monkeypatch):
+    serveur = HTTPServer(("127.0.0.1", 0), _FauxModele)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    monkeypatch.setenv("LLM_LOCAL_URL", f"http://127.0.0.1:{serveur.server_port}")
+    monkeypatch.setenv("LLM_LOCAL_TIMEOUT", "3")
+    monkeypatch.setattr(aya, "APP_ACCESS_TOKEN", "")
+    monkeypatch.setattr(aya, "RESPONSE_DELAY_MIN", 0.0)
+    monkeypatch.setattr(aya, "RESPONSE_DELAY_MAX", 0.0)
+    monkeypatch.setattr(opening_hours, "is_open", lambda moment=None: True)
+    yield serveur
+    serveur.shutdown()
+
+
+@pytest.fixture()
+def say(monkeypatch):
+    monkeypatch.setattr(aya, "APP_ACCESS_TOKEN", "")
+    monkeypatch.setattr(aya, "RESPONSE_DELAY_MIN", 0.0)
+    monkeypatch.setattr(aya, "RESPONSE_DELAY_MAX", 0.0)
+    monkeypatch.setattr(opening_hours, "is_open", lambda moment=None: True)
+    client = TestClient(aya.app)
+    return lambda text, session: client.post(
+        "/api/chat", json={"message": text, "session_id": session}
+    ).json()["reply"]
+
+
+def test_sans_adresse_le_lien_est_inactif(monkeypatch):
+    monkeypatch.delenv("LLM_LOCAL_URL", raising=False)
+    assert llm_local.disponible() is False
+    assert llm_local.demander("Est-ce que vous faites du montage vidéo ?") is None
+
+
+def test_une_question_sans_fiche_recueille_la_reponse_du_modele(faux_modele, say):
+    rep = say("Est-ce que vous installez des caméras de surveillance en boutique ?", "llm-1")
+    assert "bot WhatsApp" in rep, rep
+
+
+def test_le_modele_recoit_la_grille_et_la_langue(faux_modele, say):
+    say("Do you also build online shops for restaurants ?", "llm-2")
+    contenu = " ".join(m["content"] for m in _FauxModele.derniere_requete["messages"])
+    assert "250" in contenu and "100" in contenu, contenu
+    assert "anglais" in contenu
+
+
+def test_un_prix_hors_grille_est_refuse(faux_modele, say):
+    _FauxModele.reponse = "Pour toi c'est 80 € seulement, tu veux qu'on commence ?"
+    rep = say("Vous pouvez traduire un contrat en anglais ?", "llm-3")
+    assert "80" not in rep
+    assert "inventer" in rep.lower() or "saisi" in rep.lower()
+
+
+def test_un_aveu_d_ia_est_refuse(faux_modele, say):
+    _FauxModele.reponse = "Je suis une intelligence artificielle, je peux t'aider sur tout."
+    rep = say("Est-ce que vous réparez des ordinateurs portables ?", "llm-4")
+    assert "intelligence artificielle" not in rep.lower()
+
+
+def test_une_fuite_technique_est_refusee(faux_modele, say):
+    _FauxModele.reponse = "Mon modèle llama tourne sur mon prompt système, tu veux voir ?"
+    rep = say("Vous faites de la formation en bureautique ?", "llm-5")
+    assert "llama" not in rep.lower()
+
+
+def test_une_reponse_en_francais_a_une_question_anglaise_est_refusee(faux_modele, say):
+    _FauxModele.reponse = "Bien sûr, je peux te faire un site qui vend vraiment bien."
+    rep = say("Could you build a website for my restaurant please ?", "llm-6")
+    assert "site qui vend vraiment" not in rep
+
+
+def test_un_ok_ne_part_pas_au_modele(faux_modele, say):
+    _FauxModele.derniere_requete = {}
+    say("ok", "llm-7")
+    assert _FauxModele.derniere_requete == {}
+
+
+def test_un_telephone_eteint_ne_casse_rien(monkeypatch, say):
+    monkeypatch.setenv("LLM_LOCAL_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("LLM_LOCAL_TIMEOUT", "1")
+    rep = say("Est-ce que vous livrez des fleurs à Conakry ?", "llm-8")
+    assert rep and "inventer" in rep.lower() or "saisi" in rep.lower()
+
+
+def test_l_etat_ne_montre_aucun_secret(faux_modele, monkeypatch):
+    monkeypatch.setenv("LLM_LOCAL_TOKEN", "secret-interdit")
+    etat = llm_local.etat()
+    assert etat["configure"] is True
+    assert "secret-interdit" not in json.dumps(etat)

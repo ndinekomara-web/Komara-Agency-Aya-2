@@ -27,7 +27,8 @@ dépend de l'interface.
 
 5. Fonctions métier : `appointments.py`, `followups.py`, `backup.py`,
    `notify.py`, `images_ia.py`, `files_kind.py`, `opening_hours.py`,
-   `extras.py`, `scheduler.py`.
+   `extras.py`, `scheduler.py`. Le modèle local (Termux) est appelé par
+   `llm_local.py`, uniquement si `LLM_LOCAL_URL` est réglé.
 
 6. Interface : `app.py` (API FastAPI), `web/` (interface et /admin),
    `tests/` (vérification).

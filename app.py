@@ -33,6 +33,7 @@ import chat_store
 import conversation
 from message_router import route_message
 import client_memory
+import llm_local
 import db
 import invoices
 import notify
@@ -526,6 +527,8 @@ def admin_status(request: Request) -> dict:
         # On ne révèle pas si un code admin existe : inutile pour un visiteur, utile à un attaquant.
         "pin_configured": bool(ADMIN_PIN) if has_admin_token(request) or is_admin(request) else None,
         "auth_required": bool(APP_ACCESS_TOKEN),
+        # Modèle local : état seul, aucun secret (l'adresse et le jeton restent côté Railway).
+        "llm_local": llm_local.etat() if (is_admin(request) or has_admin_token(request)) else None,
     }
 
 

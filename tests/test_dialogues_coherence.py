@@ -212,3 +212,24 @@ def test_le_numero_est_compris_dans_sa_langue(say, langue, question, numero, att
     reponse = say(numero, f"coh-{langue}-{numero}")
     assert attendu in reponse.casefold(), reponse
     assert "invent" not in reponse.casefold() and "pas bien saisi" not in reponse.casefold(), reponse
+
+
+def test_aucun_secret_dans_le_depot():
+    """Le dépôt ne contient jamais de valeur secrète : elles vivent sur Railway."""
+    import subprocess
+
+    suivis = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout.split()
+    assert ".env" not in suivis, "le fichier .env ne doit jamais être publié"
+    motifs = r"ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|xoxb-[A-Za-z0-9-]{10,}"
+    fautifs = []
+    for nom in suivis:
+        chemin = RACINE / nom
+        if chemin.suffix in {".png", ".jpg", ".jpeg", ".ico", ".woff", ".woff2", ".mp4"}:
+            continue
+        try:
+            texte = chemin.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if re.search(motifs, texte):
+            fautifs.append(nom)
+    assert fautifs == [], f"secrets trouvés dans : {fautifs}"
