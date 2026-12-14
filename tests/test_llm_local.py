@@ -154,3 +154,16 @@ def test_bascule_vers_l_api_openai_si_pas_ollama(faux_modele, say):
     rep = say("Vous faites de la formation en bureautique ?", "llm-openai")
     assert "bot WhatsApp" in rep, rep
     assert _FauxModele.derniers_chemins[-1] == "/v1/chat/completions"
+
+
+def test_un_service_qui_n_existe_pas_est_refuse(faux_modele):
+    """Le modèle a inventé « caméras de surveillance » : la réponse ne doit jamais partir."""
+    import llm_local
+    _FauxModele.reponse = "Oui, nous installons des caméras de surveillance en boutique."
+    assert llm_local.demander("Vous installez des caméras ?", "fr", {}) is None
+
+
+def test_une_reponse_sur_nos_services_passe(faux_modele):
+    import llm_local
+    _FauxModele.reponse = "Un site web, c'est 250 €. Tu veux une vitrine ou une boutique ?"
+    assert llm_local.demander("Combien un site ?", "fr", {}) is not None
