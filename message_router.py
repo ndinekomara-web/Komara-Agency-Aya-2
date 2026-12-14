@@ -8,7 +8,6 @@ import brain_local
 import files_kind
 import images_ia
 import opening_hours
-import fallback_ia
 import followups
 import sales_guard
 import tracking
@@ -142,6 +141,8 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         # Aya ne se présente jamais comme une IA ou un robot.
         message = utils.never_say_robot(message, lang)
         conversation.remember_question(profile, message)
+        # Trace de la dernière réponse : permet de comprendre « 2 » après une liste.
+        profile["derniere_reponse"] = message[-800:]
         client_memory.save(str(chat_id), profile)
         bot_send_func(chat_id, message)
         return True
@@ -364,6 +365,11 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
             nonlocal_welcome_off()
             return reply(known)
 
+    # 3d-pre-num. « 1 », « 2 »… en réponse à une liste de services, toutes langues.
+    num = conversation.choix_numerique(profile, text, lang)
+    if num:
+        return reply(num)
+
     # 3d-pre. Le client répond à la question qu'Aya vient de poser.
     if lang == "fr":
         answered = conversation.reply_to_last_question(profile, text)
@@ -413,26 +419,13 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         # profil sauvegardé. Avant, ce chemin ne retenait rien et la suite perdait le fil.
         return reply(conversation.clean_answer(rag_response))
 
-    # 9. Filet de sécurité IA : question jamais vue -> le modèle (via n8n) répond,
-    #    et n8n range la question dans la feuille « à ajouter au seed ».
-    #    Une réponse hors règles (prix inventé, aveu d'IA, promesse) est jetée.
-    if fallback_ia.est_une_vraie_question(user_text):
-        reponse_ia = fallback_ia.demander(user_text, lang, profile)
-        if reponse_ia:
-            reponse_ia = utils.never_say_robot(reponse_ia, lang)
-            conversation.remember_question(profile, reponse_ia)
-            client_memory.save(str(chat_id), profile)
-            bot_send_func(chat_id, reponse_ia)
-            return True
-
-    # 10. Fallback : on reprend le dernier sujet du client plutôt qu'une phrase générique.
+    # 9. Aucune fiche ne répond : on reprend le fil, sinon on propose nos services.
     if lang == "fr":
         reprise = conversation.reprise_du_fil(profile)
         if reprise:
             return reply(reprise)
-    bot_send_func(chat_id, GENERIC_MESSAGES[lang]["no_understand"])
-    client_memory.save(str(chat_id), profile)
-    return True
+    # Rien ne répond : plutôt qu'une phrase d'échec, on propose ce qu'on sait faire.
+    return reply(conversation.reply_inconnu(profile, lang))
 
 
 _QUOTE_PATTERNS = (

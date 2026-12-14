@@ -49,9 +49,10 @@ def test_objection_and_intent():
 
 
 def test_unknown_still_polite():
-    """Le charabia reçoit une réponse humaine, pas une fiche au hasard."""
+    """Le charabia reçoit une réponse humaine qui propose nos services, pas une fiche au hasard."""
     reply = ask("blablabla xyz qsdf", session="unknown-fresh")["reply"].lower()
-    assert "saisi" in reply or "redire" in reply
+    assert "inventer" in reply or "saisi" in reply or "redire" in reply
+    assert "bot" in reply and "logo" in reply
     assert "50" not in reply
 
 

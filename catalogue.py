@@ -25,7 +25,7 @@ OFFICIAL_SERVICES = [
     ("Design", "Retouche photo",
      "Retouche pro de tes photos, livrée en 24 à 48h", 10.0),
     ("Bot", "Bot Scripté",
-     "Bot WhatsApp/Telegram : FAQ, menu, commandes simples — prêt en 48h", 50.0),
+     "Bot simple (Telegram ou menu automatique) : FAQ et réponses automatiques — prêt en 48h", 50.0),
     ("Chatbot", "Chatbot IA Vendeur",
      "Chatbot IA qui vend 24/7 : catalogue, panier et devis intégrés", 100.0),
     ("Agent IA", "Agent IA Premium",

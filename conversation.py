@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 
 import text_norm
+import utils
 import re
 import random
 from typing import Any
@@ -354,6 +355,70 @@ def _topic_followup(topic_title: str) -> str:
     return _TOPIC_FOLLOWUP.get(topic_title.casefold().strip(), "")
 
 
+def _est_francais(texte: str) -> bool:
+    """Vrai si le texte est bien du français : on n'ajoute jamais une relance
+    française à une réponse anglaise, espagnole ou arabe."""
+    if not texte:
+        return False
+    if re.search(r"[\u0600-\u06FF]", texte):
+        return False
+    return utils.detect_language_simple(texte) == "fr"
+
+
+_CHOIX_SERVICE = {"1": "chatbot", "2": "site", "3": "logo", "4": "affiche"}
+_CHOIX_LIBELLE = {
+    "en": {"chatbot": "A bot", "site": "A website", "logo": "A logo", "affiche": "A poster"},
+    "es": {"chatbot": "Un bot", "site": "Un sitio web", "logo": "Un logo", "affiche": "Un cartel"},
+    "ar": {"chatbot": "بوت", "site": "موقع إلكتروني", "logo": "شعار", "affiche": "لوحة"},
+}
+_CHOIX_SUITE = {
+    "en": "What's your business, so I can tailor it?",
+    "es": "¿Cuál es tu actividad, para adaptarlo?",
+    "ar": "ما هو نشاطك حتى أخصّصه لك ؟",
+}
+
+
+def _liste_numerotee(texte: str) -> bool:
+    """La dernière réponse d'Aya proposait-elle une liste 1/2/3/4 ?
+
+    Quatre entrées numérotées : assez précis pour ne pas confondre avec une
+    réponse qui contient juste un « 1 » ou un prix.
+    """
+    lignes = [l.strip() for l in (texte or "").splitlines()]
+    return all(any(re.match(rf"^{n}(\D|$)", l) for l in lignes) for n in "1234")
+
+
+def choix_numerique(profile: dict[str, Any], text: str, lang: str = "fr") -> str | None:
+    """« 1 », « 2 »… en réponse à une liste de services, dans la langue du client.
+
+    Un chiffre seul n'a pas de langue : c'est celle de la dernière réponse d'Aya
+    qui décide, pas la détection sur le message.
+    """
+    numero = re.fullmatch(r"\s*([1-4])\s*[.)]?\s*", text or "")
+    if not numero:
+        return None
+    derniere = str(profile.get("derniere_reponse") or "")
+    contexte = "\n".join([derniere, str(profile.get("last_question") or ""), str(profile.get("open_question") or "")])
+    if not _liste_numerotee(contexte):
+        return None
+
+    langue = lang
+    if derniere and not _est_francais(derniere):
+        langue = utils.detect_language_simple(derniere)
+    if langue == "fr":
+        return None  # parcours français : reply_to_last_question s'en charge
+
+    service = _CHOIX_SERVICE[numero.group(1)]
+    profile["service"] = service
+    profile["site_type"] = ""
+    profile["last_question"] = ""
+    profile["open_question"] = ""
+    memory.set_stage(profile, "besoin")
+    libelle = _CHOIX_LIBELLE.get(langue, _CHOIX_LIBELLE["en"])[service]
+    suite = _CHOIX_SUITE.get(langue, _CHOIX_SUITE["en"])
+    return f"{libelle} 👌 {suite}"
+
+
 def build_reply(
     profile: dict[str, Any],
     topic_key: str,
@@ -394,7 +459,7 @@ def build_reply(
 
     # Les relances sont écrites en français : jamais collées à une réponse en anglais,
     # en espagnol ou en arabe (message à moitié traduit).
-    if lang == "fr" and not has_question(body):
+    if lang == "fr" and _est_francais(body) and not has_question(body):
         follow = _topic_followup(topic_title) or next_question(
             profile, avoid=profile.get("last_question", "")
         )
@@ -1115,6 +1180,54 @@ def _sujet_en_cours(profile: dict[str, Any]) -> str:
     return _SERVICE_LIBELLE.get(service, "")
 
 
+_INCONNU = {
+    "fr": (
+        "Je n'ai pas la réponse exacte à ça, et je préfère ne pas t'inventer quelque chose 😊\n\n"
+        "Voilà ce que je fais pour toi :\n"
+        "1. Un bot WhatsApp ou Telegram qui répond et vend 24/7\n"
+        "2. Un site vitrine ou une boutique en ligne\n"
+        "3. Un logo, une affiche ou des visuels\n\n"
+        "Dis-moi le numéro ou le service qui t'intéresse, et je te donne le prix et les délais."
+    ),
+    "en": (
+        "I don't have the exact answer to that, and I'd rather not make something up 😊\n\n"
+        "Here's what I do for you:\n"
+        "1. A WhatsApp or Telegram bot that answers and sells 24/7\n"
+        "2. A showcase site or an online store\n"
+        "3. A logo, a poster or visuals\n\n"
+        "Tell me the number or the service you're after, and I'll give you the price and the timeline."
+    ),
+    "ar": (
+        "ليس لدي الجواب الدقيق عن هذا، وأفضّل ألا أختلق شيئاً 😊\n\n"
+        "هذا ما أفعله من أجلك :\n"
+        "1. بوت واتساب أو تيليجرام يرد ويبيع 24/7\n"
+        "2. موقع تعريفي أو متجر إلكتروني\n"
+        "3. شعار أو لوحة أو مرئيات\n\n"
+        "قل لي الرقم أو الخدمة التي تهمك، وأعطيك السعر والمدة."
+    ),
+    "es": (
+        "No tengo la respuesta exacta a eso, y prefiero no inventarte nada 😊\n\n"
+        "Esto es lo que hago para ti:\n"
+        "1. Un bot de WhatsApp o Telegram que responde y vende 24/7\n"
+        "2. Un sitio vitrina o una tienda en línea\n"
+        "3. Un logo, un cartel o visuales\n\n"
+        "Dime el número o el servicio que te interesa, y te doy el precio y los plazos."
+    ),
+}
+
+
+def reply_inconnu(profile: dict[str, Any], lang: str = "fr") -> str:
+    """Aucune fiche ne répond : on ne laisse pas le client sans piste, on propose nos services."""
+    profile["last_question"] = (_INCONNU.get(lang) or _INCONNU["fr"]).rsplit("\n", 1)[-1]
+    return _INCONNU.get(lang) or _INCONNU["fr"]
+
+
+def est_reponse_inconnu(texte: str) -> bool:
+    """Vrai si la réponse est celle qu'on sert quand aucune fiche ne répond."""
+    debut = (texte or "").strip()[:40]
+    return bool(debut) and any(v.startswith(debut[:20]) for v in _INCONNU.values())
+
+
 def reprise_du_fil(profile: dict[str, Any]) -> str | None:
     """Le client est perdu ou dit quelque chose d'incompréhensible : on reprend SON sujet."""
     sujet = _sujet_en_cours(profile)
@@ -1144,7 +1257,8 @@ def reply_perdu(profile: dict[str, Any]) -> str | None:
     prix = ""
     service = profile.get("service", "")
     if service == "site":
-        prix = (" Prix : " + ("250 €" if profile.get("site_type") != "boutique" else "sur devis") + ", livré en 7 jours.")
+        tarif = _price("SITE", "250 €") if profile.get("site_type") != "boutique" else "sur devis"
+        prix = f" Prix : {tarif}, livré en 7 jours."
     # La question de suite vient de la mémoire du projet, pas d'un tirage au sort.
     if service == "site" and profile.get("site_type"):
         suite = _SITE_SUITE[profile["site_type"]]

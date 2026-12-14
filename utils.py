@@ -95,45 +95,72 @@ _EN_MARKERS = (" the ", " an ", " how ", " much", " what ", " i want", " need ",
 # « a » est un article anglais ET la préposition française « à » écrite sans accent
 # (« A vendre », « a Conakry »). Il ne compte que dans une vraie phrase anglaise.
 _EN_SALUTATIONS = {"hi", "hi!", "hello", "hello!", "hey", "hey!", "yo", "howdy", "good morning", "good evening"}
-_ES_MARKERS = (" cuanto", " precio", " quiero", " necesito", " pagina", " sitio ", " hola", " gracias")
+_ES_MARKERS = (" cuanto", " precio", " quiero", " necesito", " pagina", " sitio ", " hola", " gracias",
+               "servicios", " soy ", " hacemos", " nuestro", " nuestra", " ustedes", " presupuesto",
+               " venden", " vende ", " cuanto vale")
+
+
+# Mots qui n'existent QUE dans une langue : ils tranchent avant tout le reste.
+_FR_FORTS = ("combien", "coûte", "coute", "c'est", "je veux", "je voudrais", "je souhaite",
+             "merci", "bonjour", "salut", "bonsoir", "svp", "stp", "devis", "rendez-vous",
+             "quel est", "quels sont", "est-ce que", "puis-je", "vous faites", "tu fais")
+_EN_FORTS = ("how much", "what is", "what are", "i want", "i need", "i would like", "do you",
+             "can you", "price of", "your price", "thanks", "thank you", "good morning")
+
+
+def _langdetect(text: str) -> str | None:
+    """Langue selon langdetect, limitée aux langues qu'Aya parle."""
+    try:
+        from langdetect import detect
+    except Exception:
+        return None
+    try:
+        langue = detect(text)
+    except Exception:
+        return None
+    if langue in ("fr", "ar", "en", "es"):
+        return langue
+    return {"fa": "ar", "it": "fr", "pt": "fr", "de": "fr"}.get(langue)
 
 
 def detect_language_simple(text: str) -> str:
-    """Détection de langue simple basée sur les caractères et mots-clés."""
+    """Détection de langue : marqueurs forts par langue, puis langdetect.
+
+    L'ordre compte : l'espagnol partage « de », « un », « la » avec le français,
+    donc les mots-outils français ne doivent jamais trancher avant langdetect.
+    """
     low = f" {(text or '').casefold().strip()} "
     words = [w for w in low.split() if w]
-    # Un seul mot courant (« services », « prix ») : on reste en français,
-    # sinon « services » partait en anglais et la fiche anglaise répondait.
+
+    # Un mot courant et ambigu (« services », « prix », « ok ») : français.
     if len(words) <= 2 and all(w.strip("?!.") in _AMBIGUOUS_FR for w in words):
         return "fr"
-    # L'espagnol et l'anglais d'abord : « un », « de », « a » sont partagés,
-    # donc un marqueur fort doit gagner avant les mots-outils français.
+
     if any(marker in low for marker in _ES_MARKERS):
         return "es"
     if low.strip().rstrip("!.?") in {x.rstrip("!") for x in _EN_SALUTATIONS}:
         return "en"
+    if any(marker in low for marker in _EN_FORTS):
+        return "en"
+    if any(marker in low for marker in _FR_FORTS):
+        return "fr"
     if any(marker in low for marker in _EN_MARKERS):
         return "en"
     if " a " in low and any(w in words for w in ("the", "is", "are", "and", "my", "your", "you", "want", "need")):
         return "en"
+
+    # Phrase assez longue : langdetect tranche (il sait distinguer fr/es/en).
+    if len(words) >= 4:
+        langue = _langdetect(text)
+        if langue:
+            return langue
+
     if any(marker in low for marker in _FR_MARKERS):
         return "fr"
-    if len(words) <= 2:
+    # Message très court ou charabia : langdetect n'est pas fiable, on reste en français.
+    if len(words) < 4:
         return "fr"
-    try:
-        from langdetect import detect
-        lang = detect(text)
-        if lang in ["fr", "ar", "en"]:
-            return lang
-        # Mapper les langues proches
-        lang_map = {
-            "ar": "ar", "fa": "ar",  # Persan -> arabe (approximatif)
-            "fr": "fr", "it": "fr", "es": "fr", "pt": "fr", "de": "fr",
-            "en": "en",
-        }
-        return lang_map.get(lang, "fr")
-    except Exception:
-        return "fr"
+    return _langdetect(text) or "fr"
 
 
 # === Messages génériques multilingues ===

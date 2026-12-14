@@ -26,7 +26,7 @@ PRICES: dict[str, str] = {
     "SITE": os.getenv("PRICE_SITE", "250 €"),
     "SITE_COURT": os.getenv("PRICE_SITE_COURT", "250 €"),
     "RETOUCHE": os.getenv("PRICE_RETOUCHE", "10 €"),
-    "PACK_PREMIUM": os.getenv("PRICE_PACK_PREMIUM", "150€"),
+    "PACK_PREMIUM": os.getenv("PRICE_PACK_PREMIUM", "150 €"),
     "BOT_WHATSAPP": os.getenv("PRICE_BOT_WHATSAPP", "100 €"),
     "TELEGRAM": os.getenv("PRICE_TELEGRAM", "50 €"),
 }
@@ -38,6 +38,17 @@ CONTACT_LINE = (
     if CONTACT_WA_PHONE
     else "Écris-moi ici, l'équipe te répond dans la journée."
 )
+
+# Même principe en arabe : jamais de « واتساب: » suivi de rien.
+CONTACT_LINE_AR = (
+    f"واتساب مباشر : {CONTACT_WA_PHONE}"
+    if CONTACT_WA_PHONE
+    else "اكتب لي هنا، الفريق يرد عليك في نفس اليوم."
+)
+
+# Un seul jeu de variables pour tous les .format() des fiches.
+FMT = {**PRICES, "CONTACT_WA_PHONE": CONTACT_WA_PHONE,
+       "CONTACT_LINE": CONTACT_LINE, "CONTACT_LINE_AR": CONTACT_LINE_AR}
 
 from typing import TypedDict
 
@@ -98,7 +109,7 @@ SEED_QR: list[tuple[list[str], str]] = [
     # FICHES SIGNALÉES PAR /evaluation (Boss 14/10) : 90% -> 100%.
     # Finissent sur OUI/NON : OUI -> on enchaîne RDV/devis, NON -> clôture douce.
     (["quel est le prix d'une affiche", "prix d'une affiche", "c'est combien une affiche", "combien coûte une affiche", "tarif affiche"],
-     "Une affiche pro chez Komara Agency 🇬🇳 c'est {AFFICHE}, livrée en 24h en HD, prête pour Facebook, WhatsApp et l'impression 🎨 Tu me dis juste ton activité et le message à afficher, on s'occupe du reste. On prépare la tienne ? (Oui / Non)".format(**PRICES)),
+     "Une affiche pro chez Komara Agency 🇬🇳 c'est {AFFICHE}, livrée en 24 à 48h en HD, prête pour Facebook, WhatsApp et l'impression 🎨 Tu me dis juste ton activité et le message à afficher, on s'occupe du reste. On prépare la tienne ? (Oui / Non)".format(**PRICES)),
     (["c'est quoi une automatisation", "qu'est-ce qu'une automatisation", "automatisation c'est quoi", "explique automatisation"],
      "Une automatisation ⚙️ c'est une tâche qui se fait toute seule pendant que tu dors : le client paie, il reçoit sa facture auto. Quelqu'un commente, le bot répond. Un lead arrive, il est enregistré et relancé 🤖 Toi tu gères ton business, la machine fait le reste. Je te montre un exemple concret pour ton activité ? (Oui / Non)"),
     # TUNNEL VENTE BOT (Boss 25/10) : accroche > qualification >
@@ -118,10 +129,10 @@ SEED_QR: list[tuple[list[str], str]] = [
     (["tu peux créer un bot", "tu peux faire un bot", "tu sais créer un bot"],
      "Oui je lance la création ! Mais j'ai besoin de savoir : Ton business "
      "c'est quoi ? C'est quoi les questions que tes clients posent le plus ? "
-     "Donne-moi ça et je crée ton bot en 24h. On y va ?"),
+     "Donne-moi ça et je te montre la démo en 24h. On y va ?"),
     (["fais moi ça maintenant", "fais-le maintenant", "genere maintenant"],
      "Je ne génère pas auto pour garder la qualité pro. Mais si tu me donnes "
-     "les infos maintenant, l'équipe KOMARA te livre en 24h max. C'est quoi "
+     "les infos maintenant, l'équipe KOMARA te prépare une première version en 24h. C'est quoi "
      "ton projet ?"),
     (["je veux un bot", "je veux un robot", "j'ai besoin d'un bot"],
      "Parfait 🔥 Tu veux un bot qui travaille à ta place 24h/24. J'ai juste "
@@ -161,7 +172,7 @@ SEED_QR: list[tuple[list[str], str]] = [
     (["c'est combien un bot complet", "c'est combien le bot complet"],
      f"Pour un bot complet comme tu veux : {PRICES['BOT_WHATSAPP']} une seule fois, pas "
      "d'abonnement. Inclus : Installation + 200 phrases d'entraînement + "
-     "support 7 jours. On te le livre en 24h avec démo. Tu veux qu'on le "
+     "support 7 jours. Démo en 24h, livraison en 5 à 7 jours. Tu veux qu'on le "
      "lance ?"),
     # DIALOGUES RECONNECT (Boss 25/10) : le client qui REVIENT se sent
     # reconnu, et la réponse ouvre TOUJOURS vers la suite commerciale —
@@ -229,19 +240,19 @@ SEED_QR: list[tuple[list[str], str]] = [
      "la gestion des rendez-vous sans que tu touches à rien. Tu veux les prix ?"),
     (["c'est combien le logo", "prix logo", "combien le logo"],
      "Un logo, c'est {LOGO}, livré en 24h, avec les fichiers HD et les sources. "
-     "Tu me donnes le nom de ton business et je te montre une première version ?".format(**PRICES, CONTACT_WA_PHONE=CONTACT_WA_PHONE)),
+     "Tu me donnes le nom de ton business et je te montre une première version ?".format(**FMT)),
     (["c'est combien l'affiche", "prix affiche", "combien une affiche"],
      "Une affiche, c'est {AFFICHE}, livrée en 24 à 48h, prête pour Facebook, WhatsApp et l'impression. "
-     "C'est pour quel événement ?".format(**PRICES, CONTACT_WA_PHONE=CONTACT_WA_PHONE)),
+     "C'est pour quel événement ?".format(**FMT)),
     (["c'est combien un site", "prix site", "combien un site vitrine", "prix site vitrine"],
      "Un site vitrine, c'est {SITE}, livré en 7 jours. Il présente ton activité, tes services et tes contacts, "
-     "et il est pensé pour transformer les visiteurs en clients. On regarde ton projet ?".format(**PRICES, CONTACT_WA_PHONE=CONTACT_WA_PHONE)),
+     "et il est pensé pour transformer les visiteurs en clients. On regarde ton projet ?".format(**FMT)),
     (["prix", "tarifs", "combien ça coûte en tout"],
      "Je te dis tout simplement 😊 Un logo c'est {LOGO}, livré en 24h. Une affiche {AFFICHE}. "
      "Un site vitrine {SITE}, en 7 jours. Une retouche photo {RETOUCHE}. Et si c'est urgent, "
-     "l'express 24h c'est +30%. Tu veux lequel ?".format(**PRICES, CONTACT_WA_PHONE=CONTACT_WA_PHONE)),
+     "l'express 24h c'est +30%. Tu veux lequel ?".format(**FMT)),
     (["combien ça coûte"],
-     "Ça dépend du projet 😊 Logo seul {LOGO}, affiche {AFFICHE_COURT}, site {SITE_COURT}. Dis-moi ce que tu veux exactement et je te donne le prix précis.".format(**PRICES, CONTACT_WA_PHONE=CONTACT_WA_PHONE)),
+     "Ça dépend du projet 😊 Logo seul {LOGO}, affiche {AFFICHE_COURT}, site {SITE_COURT}. Dis-moi ce que tu veux exactement et je te donne le prix précis.".format(**FMT)),
     (["délai"],
      "Délais ⏱️ Logo : 24h (V1 demain 9h si commande ce soir). Affiche : 24-48h. Site : 7 jours. Tu veux qu'on commence ?"),
     # VARIANTES ENVIE DE CRÉER (Boss 06/10, screenshot) : volontairement
@@ -249,7 +260,7 @@ SEED_QR: list[tuple[list[str], str]] = [
     # bot » générique, qui reste libre pour /apprends (le boss enseigne
     # JAMAIS en collision avec une fiche seed).
     (["comment commander", "je veux créer un site web", "je souhaite créer un site web", "comment créer un site"],
-     "Simple 👇\n1. Dis-moi ton projet\n2. Je te fais un devis\n3. 50% pour démarrer, 50% à la livraison\n4. Tu reçois tes fichiers HD + sources\nOn y va ?\n\nWhatsApp direct N-Dine : {CONTACT_WA_PHONE}".format(**PRICES, CONTACT_WA_PHONE=CONTACT_WA_PHONE)),
+     "Simple 👇\n1. Dis-moi ton projet\n2. Je te fais un devis\n3. 50% pour démarrer, 50% à la livraison\n4. Tu reçois tes fichiers HD + sources\nOn y va ?\n\n{CONTACT_LINE}".format(**FMT)),
     (["paiement", "comment payer", "je paie comment", "c'est quoi les moyens de paiement"],
      "On prend 50% au démarrage et 50% à la livraison 💳 Orange Money, MTN, paiement mobile, virement. Tu es en Guinée ou ailleurs ?"),
     (["livrez vous à kindia"],
@@ -280,7 +291,7 @@ SEED_QR: list[tuple[list[str], str]] = [
       "comment contacter", "contacter l equipe", "contacter l'équipe", "joindre l equipe"],
      "Bien sûr 😊 " + CONTACT_LINE + " Tu veux que je te mette en relation maintenant ?"),
     (["parler à un humain"],
-     "Pas de souci 🙋 Écris-nous directement et l'équipe te répond vite. Direct : {CONTACT_WA_PHONE}".format(**PRICES, CONTACT_WA_PHONE=CONTACT_WA_PHONE)),
+     "Pas de souci 🙋 {CONTACT_LINE}".format(**FMT)),
     (["au revoir"],
      "À bientôt 👋 Reviens quand tu veux, je suis dispo 24h/24 🇬🇳 Que Dieu bénisse ton business ✨"),
     # DÉFINITIONS MÉTIER (Boss 04/10) : concepts clés de l'agence.
@@ -303,7 +314,7 @@ SEED_QR: list[tuple[list[str], str]] = [
     # fond noir, style premium + pitch Pack Premium.
 
     (["image logo"],
-     "Pour un logo, ne génère pas une personne. Génère un logo minimaliste luxe pour KOMARA AGENCY avec un K doré, fond noir, style premium. ✨ Je peux te générer une base, mais pour un logo pro sans watermark retouché par notre équipe, c'est dans le Pack Premium {PACK_PREMIUM}. Tu veux que je lance la version pro ?".format(**PRICES, CONTACT_WA_PHONE=CONTACT_WA_PHONE)),
+     "Pour un logo, ne génère pas une personne. Génère un logo minimaliste luxe pour KOMARA AGENCY avec un K doré, fond noir, style premium. ✨ Je peux te générer une base, mais pour un logo pro sans watermark retouché par notre équipe, c'est dans le Pack Premium {PACK_PREMIUM}. Tu veux que je lance la version pro ?".format(**FMT)),
     # CONVERSATIONS COMMERCIALES AYA (Boss 04/10 20h36) : scripts
     # livrés par le Boss convertis en Q/R prêtes à répondre.
 
@@ -339,26 +350,44 @@ SEED_QR: list[tuple[list[str], str]] = [
 SEED_QR_ML: dict[str, list[tuple[list[str], str]]] = {
     "en": [
         (["how much does a website cost", "website cost", "website price", "how much for a website", "price of a website", "cost for a website", "what does a website cost", "how much is a website"],
-         f"Let me be straight with you 💰\n\nAt KOMARA AGENCY 🇬🇳 we don't sell fixed prices, we sell RESULTS.\n\n👉 It depends on what you need:\n1️⃣ BOT / AI AGENT: from {PRICES['BOT_WHATSAPP']} - it replaces 2 employees 24/7\n2️⃣ WEBSITE that sells: from {PRICES['SITE']}\n3️⃣ PREMIUM LOGO + Brand kit: from {PRICES['LOGO']}\n4🏵️ FULL PACK (Bot + Website + Logo) = DEAL 🚀\n\nIt's not an expense, it's a machine that pays you back. One client and it's already profitable.\n\nType 'DEVIS' now and get your free quote in 2 minutes with N-Dine on WhatsApp\nJust tell me: BOT, WEBSITE or LOGO ?"),
+         f"Let me be straight with you 💰\n\nAt KOMARA AGENCY 🇬🇳 we don't sell fixed prices, we sell RESULTS.\n\n👉 It depends on what you need:\n1️⃣ BOT / AI AGENT: from {PRICES['BOT_WHATSAPP']} - it replaces 2 employees 24/7\n2️⃣ WEBSITE that sells: from {PRICES['SITE']}\n3️⃣ PREMIUM LOGO + Brand kit: from {PRICES['LOGO']}\n4🏵️ FULL PACK (Bot + Website + Logo) = DEAL 🚀\n\nIt's not an expense, it's a machine that pays you back. One client and it's already profitable.\n\nType 'QUOTE' now and get your free quote in 2 minutes with N-Dine on WhatsApp\nJust tell me: BOT, WEBSITE or LOGO ?"),
         (["hello", "hi", "hey", "good morning", "good evening", "hello aya", "hi aya"],
          "Hey 👋 I'm Aya, from Komara Agency. Tell me what you want to launch and we'll take care of it together."),
         (["what services do you offer", "your services", "services", "what do you do", "what do you offer", "what are your services"],
          "I'm Aya, from KOMARA AGENCY 🇬🇳 Here's what we do for you:\n\n🚀 1. AUTOMATION & AI AGENTS\n> I build your AI employee that answers, sells and handles support on WhatsApp & Telegram 24/7. You sleep, she sells.\n\n💻 2. WEB DESIGN THAT SELLS\n> No dead websites. We build sites that turn visitors into paying clients.\n\n🎨 3. PREMIUM DESIGN & LOGO\n> Logo, brand kit, visuals that make your brand stand out.\n\n🎬 4. AI VIDEO & CONTENT\n> Ads, Reels, pro videos generated with AI.\n\nIn short: we turn your business into an automatic sales machine.\n\nType:\n1🏵️ for BOT / AI AGENT\n2🏵️ for WEBSITE\n3🏵️ for LOGO / VISUAL\n4🏵️ for a full QUOTE"),
     ],
     "es": [
+        (["cuanto cuesta un logo", "precio logo", "precio de un logo", "cuanto vale un logo",
+          "cuanto cuesta un bot", "precio bot", "cuanto cuesta el bot", "precios", "cuanto vale"],
+         f"Te lo digo claro 💰 Logo : {PRICES['LOGO']}, entregado en 24h. Cartel : {PRICES['AFFICHE']}, en 24 a 48h. "
+         f"Sitio vitrina : {PRICES['SITE']}, en 7 días. Bot WhatsApp vendedor : {PRICES['BOT_WHATSAPP']}.\n\n"
+         f"Pago : 50% al empezar, 50% a la entrega. ¿Qué necesitas exactamente ?"),
+
         (["cuanto cuesta un sitio web", "precio sitio web", "precio de un sitio web", "cuanto cuesta una pagina web", "precio pagina web"],
-         f"Te lo digo claro 💰\n\nEn KOMARA AGENCY 🇬🇳 no vendemos precios fijos, vendemos RESULTADOS.\n\n👉 Depende de lo que necesitas:\n1️⃣ BOT / AGENTE IA: desde {PRICES['BOT_WHATSAPP']} - reemplaza 2 empleados 24/7\n2️⃣ SITIO WEB que vende: desde {PRICES['SITE']}\n3️⃣ LOGO PREMIUM + identidad: desde {PRICES['LOGO']}\n4🏵️ PACK COMPLETO (Bot + Sitio + Logo) = OFERTA 🚀\n\nNo es un gasto, es una máquina que te lo devuelve. Un solo cliente y ya está pagado.\n\nEscribe 'DEVIS' ahora y recibe tu presupuesto gratis en 2 minutos con N-Dine en WhatsApp\nDime solo: BOT, SITIO o LOGO ?"),
+         f"Te lo digo claro 💰\n\nEn KOMARA AGENCY 🇬🇳 no vendemos precios fijos, vendemos RESULTADOS.\n\n👉 Depende de lo que necesitas:\n1️⃣ BOT / AGENTE IA: desde {PRICES['BOT_WHATSAPP']} - reemplaza 2 empleados 24/7\n2️⃣ SITIO WEB que vende: desde {PRICES['SITE']}\n3️⃣ LOGO PREMIUM + identidad: desde {PRICES['LOGO']}\n4🏵️ PACK COMPLETO (Bot + Sitio + Logo) = OFERTA 🚀\n\nNo es un gasto, es una máquina que te lo devuelve. Un solo cliente y ya está pagado.\n\nEscribe 'PRESUPUESTO' ahora y recibe tu presupuesto gratis en 2 minutos con N-Dine en WhatsApp\nDime solo: BOT, SITIO o LOGO ?"),
         (["que servicios ofrecen", "sus servicios", "servicios", "que hacen", "que ofrecen", "cuales son sus servicios"],
          "Soy Aya, de KOMARA AGENCY 🇬🇳 Esto es lo que hacemos por ti:\n\n🚀 1. AUTOMATIZACIÓN Y AGENTES IA\n> Creo tu empleada IA que responde, vende y atiende en WhatsApp y Telegram 24/7. Tú duermes, ella vende.\n\n💻 2. DISEÑO WEB QUE VENDE\n> Nada de sitios muertos. Creamos sitios que convierten visitantes en clientes.\n\n🎨 3. DISEÑO Y LOGO PREMIUM\n> Logo, identidad y visuales que imponen tu marca.\n\n🎬 4. VIDEO Y CONTENIDO CON IA\n> Anuncios, Reels y vídeos profesionales generados con IA.\n\nEn resumen: convertimos tu negocio en una máquina de ventas automática.\n\nEscribe:\n1🏵️ para BOT / AGENTE IA\n2🏵️ para SITIO WEB\n3🏵️ para LOGO / VISUAL\n4🏵️ para un PRESUPUESTO completo"),
     ],
     "ar": [
+        (["كم سعر الموقع", "بكم الموقع", "سعر الموقع", "كم يكلف الموقع", "سعر موقع",
+          "بكم الشعار", "سعر الشعار", "كم سعر الشعار", "سعر اللوغو",
+          "بكم البوت", "سعر البوت", "كم سعر البوت", "الأسعار", "السعر", "بكم"],
+         f"أقولها لك بصراحة 💰\n\nفي وكالة كومارا 🇬🇳 لا نبيع أسعاراً ثابتة، نبيع نتائج.\n\n"
+         f"👉 يعتمد على ما تحتاجه :\n"
+         f"1️⃣ بوت / وكيل ذكي : من {PRICES['BOT_WHATSAPP']} — يعمل بدل موظفين 24/7\n"
+         f"2️⃣ موقع إلكتروني يبيع : من {PRICES['SITE']}\n"
+         f"3️⃣ شعار مميز + هوية بصرية : من {PRICES['LOGO']}\n"
+         f"4️⃣ عرض كامل (بوت + موقع + شعار) = صفقة 🚀\n\n"
+         f"ليس مصروفاً، بل آلة تعيد لك المال. عميل واحد وتكون قد غطّيت التكلفة.\n\n"
+         f"قل لي فقط : بوت، موقع أم شعار ؟"),
+
         # BOSS 19/10 (screens 15:01) : « Salam » détecté darija -> AR ->
         # aucune fiche greeting AR -> « QUESTION NON RÉPONDU ». Un salut
         # ne doit JAMAIS être une question sans réponse.
         (["salam", "salam boss", "salam bro", "salam aleykoum", "السلام عليكم", "سلام", "مرحبا", "أهلا"],
-         "وعليكم السلام 👋 أنا آيا، من وكالة كومارا 🇬🇳 بوتات تبيع، مواقع، شعارات ولوحات — أعمل لأجلك 24/7 حتى وأنت نائم 😴 اكتب 'menu' لرؤية كل شيء 👇"),
+         "وعليكم السلام 👋 أنا آيا، من وكالة كومارا 🇬🇳 بوتات تبيع، مواقع، شعارات ولوحات — أعمل لأجلك 24/7 حتى وأنت نائم 😴 قل 'الأسعار' لرؤية كل شيء 👇"),
         (["ما هي خدماتكم", "خدماتكم", "الخدمات", "ماذا تقدمون", "ماذا تفعلون"],
-         "أنا آيا، من وكالة كومارا 🇬🇳 هذا ما نقدمه لك :\n\n🚀 1. الأتمتة ووكلاء الذكاء الاصطناعي\n> أنشئ لك موظفة ذكية تردّ وتبيع وتخدم العملاء على واتساب وتيليجرام 24/7. أنت نائم، وهي تبيع.\n\n💻 2. تصميم مواقع تبيع\n> لا مواقع ميتة. نصنع مواقع تحوّل الزوار إلى عملاء يدفعون.\n\n🎨 3. تصميم وشعارات مميزة\n> شعار وهوية ومرئيات تفرض علامتك التجارية.\n\n🎬 4. فيديو ومحتوى بالذكاء الاصطناعي\n> إعلانات ومقاطع احترافية بالذكاء الاصطناعي.\n\nباختصار: نحوّل مشروعك إلى آلة مبيعات أوتوماتيكية.\n\nاكتب:\n1🏵️ للبوت / الوكيل الذكي\n2🏵️ للموقع\n3🏵️ للشعار / المرئيات\n4🏵️ لطلب عرض سعر كامل\n\nأو تواصل معنا مباشرة على واتساب: {CONTACT_WA_PHONE}".format(**PRICES, CONTACT_WA_PHONE=CONTACT_WA_PHONE)),
+         "أنا آيا، من وكالة كومارا 🇬🇳 هذا ما نقدمه لك :\n\n🚀 1. الأتمتة ووكلاء الذكاء الاصطناعي\n> أنشئ لك موظفة ذكية تردّ وتبيع وتخدم العملاء على واتساب وتيليجرام 24/7. أنت نائم، وهي تبيع.\n\n💻 2. تصميم مواقع تبيع\n> لا مواقع ميتة. نصنع مواقع تحوّل الزوار إلى عملاء يدفعون.\n\n🎨 3. تصميم وشعارات مميزة\n> شعار وهوية ومرئيات تفرض علامتك التجارية.\n\n🎬 4. فيديو ومحتوى بالذكاء الاصطناعي\n> إعلانات ومقاطع احترافية بالذكاء الاصطناعي.\n\nباختصار: نحوّل مشروعك إلى آلة مبيعات أوتوماتيكية.\n\nاكتب:\n1🏵️ للبوت / الوكيل الذكي\n2🏵️ للموقع\n3🏵️ للشعار / المرئيات\n4🏵️ لطلب عرض سعر كامل\n\n{CONTACT_LINE_AR}".format(**FMT)),
     ],
 }
 

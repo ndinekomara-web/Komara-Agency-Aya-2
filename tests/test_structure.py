@@ -10,7 +10,7 @@ COUCHES = {
     1: ["config", "db", "utils", "normalize_text", "text_norm", "language_detector", "phone_validation",
         "knowledge_source", "service_guard"],
     2: ["aya_seed", "seed_engine", "local_search", "rag_engine", "reranker", "brain_local",
-        "sector_reply", "fallback_ia"],
+        "sector_reply"],
     3: ["chat_store", "client_memory", "pending_question", "logical_steps", "anti_doublon",
         "memory_sheets", "extras", "notify"],
     4: ["message_router", "conversation", "closer_skills", "farewell_guard",

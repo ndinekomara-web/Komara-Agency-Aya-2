@@ -3,7 +3,7 @@ Alertes à l'équipe : un devis confirmé ou un numéro laissé ne doit pas dorm
 
 Trois canaux, tous facultatifs et sans dépendance :
 1. toujours : l'alerte est enregistrée en base et visible dans /admin ;
-2. ``ALERT_WEBHOOK_URL`` : POST JSON (Make, Zapier, n8n → WhatsApp/SMS) ;
+2. ``ALERT_WEBHOOK_URL`` : POST JSON (service d'automatisation → WhatsApp/SMS) ;
 3. ``ALERT_EMAIL_TO`` + SMTP : e-mail récapitulatif.
 
 Aucun identifiant n'est inventé : sans variable, l'alerte reste dans /admin.

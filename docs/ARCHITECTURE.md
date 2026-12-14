@@ -27,7 +27,7 @@ dépend de l'interface.
 
 5. Fonctions métier : `appointments.py`, `followups.py`, `backup.py`,
    `notify.py`, `images_ia.py`, `files_kind.py`, `opening_hours.py`,
-   `extras.py`, `scheduler.py`, `fallback_ia.py`.
+   `extras.py`, `scheduler.py`.
 
 6. Interface : `app.py` (API FastAPI), `web/` (interface et /admin),
    `tests/` (vérification).

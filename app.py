@@ -30,6 +30,7 @@ from starlette.concurrency import run_in_threadpool
 
 import catalogue
 import chat_store
+import conversation
 from message_router import route_message
 import client_memory
 import db
@@ -416,7 +417,7 @@ async def chat(payload: ChatRequest, request: Request, response: Response) -> di
 
     # Question restée sans réponse : notée pour /admin (le bot s'améliore ensuite)
     generic = GENERIC_MESSAGES.get(result["lang"], GENERIC_MESSAGES["fr"])["no_understand"]
-    if result["reply"].strip() == generic:
+    if result["reply"].strip() == generic or conversation.est_reponse_inconnu(result["reply"]):
         notify.unanswered(session_id, text, result["lang"])
 
     # Attente maîtrisée : jamais moins de 3 s, jamais plus de 8 s au total.
@@ -513,25 +514,6 @@ class KnowledgeRequest(BaseModel):
     lang: str = Field(default="fr", max_length=5)
     title: str = Field(min_length=2, max_length=120)
     content: str = Field(min_length=5, max_length=4000)
-
-
-@app.get("/api/admin/n8n", dependencies=[Depends(require_admin)])
-def admin_n8n() -> dict:
-    """État du filet n8n : configuré ? jeton défini ? dernier appel réussi ? (aucun secret affiché)."""
-    import fallback_ia
-    etat = fallback_ia.etat()
-    code = etat["dernier_statut"]
-    if not etat["configure"]:
-        conseil = "Ajoute N8N_FALLBACK_URL (l'adresse du webhook n8n) dans les variables Railway."
-    elif code in (401, 403):
-        conseil = "n8n refuse le jeton. Vérifie N8N_FALLBACK_TOKEN (et N8N_FALLBACK_HEADER si ton webhook n'attend pas « Authorization »)."
-    elif code == 0:
-        conseil = "n8n ne répond pas (adresse fausse, workflow inactif, ou délai dépassé)."
-    elif code is None:
-        conseil = "Aucun appel pour l'instant : pose une question sans fiche à Aya pour tester."
-    else:
-        conseil = "Le filet n8n fonctionne." if etat["ok"] else f"n8n a répondu avec le code {code}."
-    return {**etat, "conseil": conseil}
 
 
 @app.get("/api/admin/status")
