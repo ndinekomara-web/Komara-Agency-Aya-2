@@ -8,10 +8,13 @@ serveur ou à un redéploiement (avec PostgreSQL).
 """
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
 import db
+
+logger = logging.getLogger("aya.chat_store")
 
 
 def _schema() -> list[str]:
@@ -187,16 +190,31 @@ def _schema() -> list[str]:
     ]
 
 
+_schema_ready: str | None = None
+
+
 def init_db() -> None:
-    """Crée les tables, en basculant sur SQLite si PostgreSQL est injoignable."""
+    """Crée les tables, en basculant sur SQLite si PostgreSQL est injoignable.
+
+    Le schéma n'est créé qu'une fois par moteur : il était reconstruit à chaque
+    appel (claim_session, owns_session...), soit une douzaine d'ordres DDL par
+    message reçu.
+    """
+    global _schema_ready
+    moteur = db.backend()
+    if _schema_ready == moteur:
+        return
     try:
         db.run_many(_schema())
+        _schema_ready = moteur
         return
     except Exception as exc:
         if db.backend() != "postgres":
             raise
+        logger.error("Schéma PostgreSQL impossible (%s) : bascule sur SQLite", exc)
         db.fallback_to_sqlite(str(exc).splitlines()[0][:160])
     db.run_many(_schema())
+    _schema_ready = db.backend()
 
 
 def touch_session(session_id: str, lang: str | None = None) -> None:
@@ -317,6 +335,7 @@ def delete_knowledge(entry_id: int) -> int:
 
 
 def stats() -> dict[str, Any]:
+    init_db()
     sessions = db.run("SELECT COUNT(*) AS total FROM sessions")
     messages = db.run("SELECT COUNT(*) AS total FROM messages")
     knowledge = db.run("SELECT COUNT(*) AS total FROM knowledge_entries")

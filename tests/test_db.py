@@ -82,3 +82,107 @@ def test_fallback_to_sqlite_keeps_app_alive(monkeypatch):
     assert db_module.describe()["backend"] == "sqlite"
     store.touch_session("fallback-session")
     assert store.stats()["sessions"] >= 1
+
+
+# ---------------------------------------------------------------------------
+# PostgreSQL : la transaction doit être validée, sinon les écritures sont perdues
+# ---------------------------------------------------------------------------
+import pytest
+
+
+class _FauxCurseur:
+    def __init__(self, echec=None):
+        self.description = None
+        self.echec = echec
+        self.requetes = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def execute(self, requete, params=()):
+        self.requetes.append((requete, params))
+        if self.echec:
+            raise self.echec
+
+    def fetchall(self):
+        return []
+
+
+class _FausseConnexion:
+    def __init__(self, echec=None):
+        self.commit_count = 0
+        self.rollback_count = 0
+        self.curseur = _FauxCurseur(echec)
+
+    def cursor(self, **kwargs):
+        return self.curseur
+
+    def commit(self):
+        self.commit_count += 1
+
+    def rollback(self):
+        self.rollback_count += 1
+
+
+class _FauxPool:
+    def __init__(self, connexion):
+        self.connexion = connexion
+
+    def getconn(self):
+        return self.connexion
+
+    def putconn(self, connexion):
+        return None
+
+
+def _en_postgres(monkeypatch, connexion):
+    monkeypatch.setattr(db, "DATABASE_URL", "postgresql://u:p@h/db")
+    monkeypatch.setattr(db, "_forced_sqlite", False)
+    monkeypatch.setattr(db, "_pool", _FauxPool(connexion))
+
+
+def test_postgres_run_valide_la_transaction(monkeypatch):
+    connexion = _FausseConnexion()
+    _en_postgres(monkeypatch, connexion)
+
+    db.run("INSERT INTO sessions (session_id) VALUES (?)", ("abc",))
+
+    assert connexion.commit_count == 1, "sans commit, l'écriture est perdue"
+    assert connexion.rollback_count == 0
+    assert connexion.curseur.requetes[0][0].endswith("VALUES (%s)")
+
+
+def test_postgres_run_annule_en_cas_d_erreur(monkeypatch):
+    connexion = _FausseConnexion(echec=RuntimeError('relation "session_owners" does not exist'))
+    _en_postgres(monkeypatch, connexion)
+
+    with pytest.raises(RuntimeError):
+        db.run("SELECT owner FROM session_owners WHERE session_id = ?", ("abc",))
+
+    assert connexion.rollback_count == 1, "une transaction avortée doit être annulée"
+    assert connexion.commit_count == 0
+
+
+def test_postgres_run_many_valide_le_schema(monkeypatch):
+    connexion = _FausseConnexion()
+    _en_postgres(monkeypatch, connexion)
+
+    db.run_many(["CREATE TABLE a (x TEXT)", "CREATE TABLE b (y TEXT)"])
+
+    assert connexion.commit_count == 1, "le DDL non validé laisse les tables invisibles"
+    assert len(connexion.curseur.requetes) == 2
+
+
+def test_init_db_ne_recree_le_schema_qu_une_fois(monkeypatch):
+    appels = []
+    monkeypatch.setattr(chat_store, "_schema_ready", None)
+    monkeypatch.setattr(db, "run_many", lambda statements: appels.append(1))
+
+    chat_store.init_db()
+    chat_store.init_db()
+    chat_store.init_db()
+
+    assert len(appels) == 1

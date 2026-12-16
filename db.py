@@ -208,9 +208,17 @@ def run(query: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
         try:
             with connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
                 cursor.execute(_sql(query), tuple(params))
-                if cursor.description is None:
-                    return []
-                return [dict(row) for row in cursor.fetchall()]
+                rows = [dict(row) for row in cursor.fetchall()] if cursor.description else []
+            # Sans commit, psycopg2 laisse la transaction ouverte : la donnee n'est
+            # visible que par cette connexion et disparait au redemarrage.
+            connection.commit()
+            return rows
+        except Exception:
+            try:
+                connection.rollback()
+            except Exception:  # connexion deja morte : rien a annuler
+                pass
+            raise
         finally:
             _pool.putconn(connection)
 
@@ -231,6 +239,16 @@ def run_many(statements: Iterable[str]) -> None:
                 with connection.cursor() as cursor:
                     for statement in statements:
                         cursor.execute(statement)
+                # Le DDL doit etre valide : sinon les tables n'existent que dans
+                # la transaction en cours, et les autres connexions du pool
+                # repondent « relation does not exist ».
+                connection.commit()
+            except Exception:
+                try:
+                    connection.rollback()
+                except Exception:
+                    pass
+                raise
             finally:
                 _pool.putconn(connection)
             return
