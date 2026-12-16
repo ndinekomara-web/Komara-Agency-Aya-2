@@ -375,6 +375,19 @@ def login(payload: LoginRequest, request: Request, response: Response) -> dict:
     return {"ok": True}
 
 
+@app.exception_handler(Exception)
+async def _erreur_imprevue(request: Request, exc: Exception):
+    """Dernier filet : le client ne voit jamais « Internal Server Error »."""
+    logger.exception("Erreur imprévue sur %s", request.url.path)
+    if request.url.path.startswith("/api/chat"):
+        return JSONResponse(
+            {"reply": GENERIC_MESSAGES["fr"]["no_understand"], "lang": "fr",
+             "session_id": "", "gallery": False},
+            status_code=200,
+        )
+    return JSONResponse({"detail": "Erreur interne."}, status_code=500)
+
+
 @app.post("/api/chat", dependencies=[Depends(require_access)])
 async def chat(payload: ChatRequest, request: Request, response: Response) -> dict:
     text = payload.message.strip()
@@ -391,8 +404,12 @@ async def chat(payload: ChatRequest, request: Request, response: Response) -> di
     if payload.lang in SUPPORTED_LANGUAGES:
         change_language(session_id, payload.lang)
 
-    is_new_session = not chat_store.history(session_id, limit=1)
-    chat_store.touch_session(session_id, payload.lang)
+    try:
+        is_new_session = not chat_store.history(session_id, limit=1)
+        chat_store.touch_session(session_id, payload.lang)
+    except Exception:  # pragma: no cover - la mémoire ne bloque pas la conversation
+        logger.exception("Session non lue")
+        is_new_session = True
     # Réponse à un message : on garde la citation pour l'affichage, jamais dans l'analyse.
     cite = ""
     if payload.reply_to:

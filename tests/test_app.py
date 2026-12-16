@@ -290,3 +290,17 @@ def test_une_panne_de_stockage_ne_casse_pas_la_reponse(monkeypatch):
     r = client.post("/api/chat", json={"message": "Bonjour", "session_id": "panne-db"})
     assert r.status_code == 200
     assert r.json()["reply"].strip()
+
+
+def test_une_panne_de_lecture_de_session_ne_casse_pas_la_reponse(monkeypatch):
+    """La base ne répond pas à la lecture : le client a quand même sa réponse."""
+    import chat_store
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("base indisponible")
+
+    monkeypatch.setattr(chat_store, "history", boom)
+    monkeypatch.setattr(chat_store, "touch_session", boom)
+    r = client.post("/api/chat", json={"message": "Bonjour", "session_id": "panne-lecture"})
+    assert r.status_code == 200
+    assert r.json()["reply"].strip()
