@@ -167,3 +167,32 @@ def test_une_reponse_sur_nos_services_passe(faux_modele):
     import llm_local
     _FauxModele.reponse = "Un site web, c'est 250 €. Tu veux une vitrine ou une boutique ?"
     assert llm_local.demander("Combien un site ?", "fr", {}) is not None
+
+
+# ------------------------------------------------ API externe (compatible OpenAI)
+def test_api_externe_prend_le_dessus_sur_ollama(faux_modele, monkeypatch):
+    monkeypatch.setenv("LLM_EXTERNE_KEY", "cle-de-test")
+    monkeypatch.setenv("LLM_EXTERNE_URL", f"http://127.0.0.1:{faux_modele.server_port}/v1")
+    monkeypatch.setenv("LLM_EXTERNE_MODEL", "nvidia/nemotron-3-ultra")
+    assert llm_local.fournisseur() == "externe"
+    assert llm_local.demander("Vous faites de la formation en bureautique ?", "fr", {}) is not None
+    assert _FauxModele.derniers_chemins[-1] == "/v1/chat/completions"
+    assert _FauxModele.derniere_requete["model"] == "nvidia/nemotron-3-ultra"
+
+
+def test_api_externe_ne_montre_jamais_la_cle(faux_modele, monkeypatch):
+    monkeypatch.setenv("LLM_EXTERNE_KEY", "CLE-SECRETE-123")
+    monkeypatch.setenv("LLM_EXTERNE_URL", f"http://127.0.0.1:{faux_modele.server_port}/v1")
+    assert "CLE-SECRETE-123" not in json.dumps(llm_local.etat())
+
+
+def test_api_externe_garde_les_memes_garde_fous(faux_modele, monkeypatch):
+    monkeypatch.setenv("LLM_EXTERNE_KEY", "cle-de-test")
+    monkeypatch.setenv("LLM_EXTERNE_URL", f"http://127.0.0.1:{faux_modele.server_port}/v1")
+    _FauxModele.reponse = "Je suis une intelligence artificielle et un site coûte 80 €."
+    assert llm_local.demander("Combien un site ?", "fr", {}) is None
+
+
+def test_sans_cle_externe_on_reste_sur_ollama(faux_modele, monkeypatch):
+    monkeypatch.delenv("LLM_EXTERNE_KEY", raising=False)
+    assert llm_local.fournisseur() == "ollama"

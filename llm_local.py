@@ -76,16 +76,45 @@ def _api() -> str:
     return (os.getenv("LLM_LOCAL_API", "auto").strip().lower() or "auto")
 
 
+def _url_externe() -> str:
+    """API compatible OpenAI (NVIDIA, etc.). L'adresse n'est pas un secret."""
+    return (os.getenv("LLM_EXTERNE_URL", "https://integrate.api.nvidia.com/v1").strip() or
+            "https://integrate.api.nvidia.com/v1").rstrip("/")
+
+
+def _cle_externe() -> str:
+    """La clé vient de Railway, jamais du dépôt."""
+    return os.getenv("LLM_EXTERNE_KEY", "").strip()
+
+
+def _modele_externe() -> str:
+    return os.getenv("LLM_EXTERNE_MODEL", "nvidia/nemotron-3-ultra").strip() or "nvidia/nemotron-3-ultra"
+
+
+def _delai_externe() -> float:
+    return env_float("LLM_EXTERNE_TIMEOUT", 15.0)
+
+
+def fournisseur() -> str:
+    """« externe » (API distante) l'emporte sur « ollama » (téléphone)."""
+    if _cle_externe():
+        return "externe"
+    if _url():
+        return "ollama"
+    return "aucun"
+
+
 def disponible() -> bool:
-    """Le lien n'est actif que si l'adresse du tunnel est configurée."""
-    return bool(_url())
+    """Actif dès qu'un fournisseur est configuré."""
+    return fournisseur() != "aucun"
 
 
 def etat() -> dict[str, Any]:
     """État lisible depuis /admin : aucun secret n'est renvoyé."""
     return {
         "configure": disponible(),
-        "modele": _modele(),
+        "fournisseur": fournisseur(),
+        "modele": _modele_externe() if fournisseur() == "externe" else _modele(),
         "contexte": _contexte(),
         "api": _api(),
         "delai_s": _delai(),
@@ -198,20 +227,34 @@ def _messages(question: str, lang: str, profile: dict[str, Any] | None) -> list[
     ]
 
 
-def _entetes() -> dict[str, str]:
+def _entetes(cle: str | None = None) -> dict[str, str]:
     entetes = {"Content-Type": "application/json", "Accept": "application/json"}
-    if _token():
-        entetes["Authorization"] = f"Bearer {_token()}"
+    jeton = _token() if cle is None else cle
+    if jeton:
+        entetes["Authorization"] = f"Bearer {jeton}"
     return entetes
 
 
-def _poster(chemin: str, charge: dict[str, Any]) -> dict[str, Any]:
+def _poster(chemin: str, charge: dict[str, Any], base: str | None = None,
+            cle: str | None = None, delai: float | None = None) -> dict[str, Any]:
     requete = urllib.request.Request(
-        f"{_url()}{chemin}", data=json.dumps(charge).encode("utf-8"),
-        headers=_entetes(), method="POST",
+        f"{(base or _url())}{chemin}", data=json.dumps(charge).encode("utf-8"),
+        headers=_entetes(cle), method="POST",
     )
-    with urllib.request.urlopen(requete, timeout=_delai_effectif()) as reponse:
+    with urllib.request.urlopen(requete, timeout=delai or _delai_effectif()) as reponse:
         return json.loads(reponse.read().decode("utf-8", "replace"))
+
+
+def _appeler_externe(question: str, lang: str, profile: dict[str, Any] | None) -> str:
+    """API distante compatible OpenAI : mêmes règles, même contrôle de sortie."""
+    charge = _poster("/chat/completions", {
+        "model": _modele_externe(),
+        "messages": _messages(question, lang, profile),
+        "temperature": 0.4,
+        "max_tokens": 220,
+        "stream": False,
+    }, base=_url_externe(), cle=_cle_externe(), delai=_delai_externe())
+    return (((charge.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
 
 
 def _appeler_ollama(question: str, lang: str, profile: dict[str, Any] | None) -> str:
@@ -238,30 +281,35 @@ def _appeler_openai(question: str, lang: str, profile: dict[str, Any] | None) ->
     return (((charge.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
 
 
+def _repondre(question: str, lang: str, profile: dict[str, Any] | None) -> str:
+    """Choisit le fournisseur configuré et renvoie le texte brut du modèle."""
+    if fournisseur() == "externe":
+        return _appeler_externe(question, lang, profile)
+    api = _api()
+    if api == "openai":
+        return _appeler_openai(question, lang, profile)
+    if api == "ollama":
+        return _appeler_ollama(question, lang, profile)
+    # auto : Ollama d'abord, puis l'API compatible OpenAI si l'adresse n'est pas Ollama.
+    try:
+        return _appeler_ollama(question, lang, profile)
+    except urllib.error.HTTPError as exc:
+        if exc.code not in (404, 405):
+            raise
+        return _appeler_openai(question, lang, profile)
+
+
 def demander(question: str, lang: str = "fr", profile: dict[str, Any] | None = None) -> str | None:
-    """Interroge le modèle local. Renvoie None si indisponible, lent ou hors règles."""
-    global _derniere_erreur, _dernier_ms
+    """Interroge le modèle configuré. Renvoie None si indisponible, lent ou hors règles."""
+    global _derniere_erreur, _dernier_ms, _chaud
     if not disponible() or not est_une_vraie_question(question):
         return None
     if not _semaphore.acquire(blocking=False):
-        return None  # téléphone déjà occupé : on ne fait pas la queue, Aya répond seule.
+        return None  # modèle déjà occupé : on ne fait pas la queue, Aya répond seule.
     debut = time.monotonic()
     try:
-        api = _api()
-        if api == "openai":
-            texte = _appeler_openai(question, lang, profile)
-        elif api == "ollama":
-            texte = _appeler_ollama(question, lang, profile)
-        else:
-            # auto : Ollama d'abord, puis l'API compatible OpenAI si l'adresse n'est pas Ollama.
-            try:
-                texte = _appeler_ollama(question, lang, profile)
-            except urllib.error.HTTPError as exc:
-                if exc.code not in (404, 405):
-                    raise
-                texte = _appeler_openai(question, lang, profile)
+        texte = _repondre(question, lang, profile)
         texte = re.sub(r"^\s*(aya|assistante)\s*:\s*", "", (texte or "").strip(), flags=re.I).strip()
-        global _chaud
         if reponse_acceptable(texte, lang):
             _chaud = True
             _derniere_erreur = ""
@@ -271,7 +319,7 @@ def demander(question: str, lang: str = "fr", profile: dict[str, Any] | None = N
     except urllib.error.HTTPError as exc:
         _derniere_erreur = f"HTTP {exc.code}"
         return None
-    except Exception as exc:  # tunnel fermé, téléphone éteint, JSON cassé : Aya continue
+    except Exception as exc:  # tunnel fermé, clé refusée, JSON cassé : Aya continue
         _derniere_erreur = type(exc).__name__
         return None
     finally:
