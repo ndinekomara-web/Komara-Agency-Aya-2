@@ -88,7 +88,14 @@ def _cle_externe() -> str:
 
 
 def _modele_externe() -> str:
-    return os.getenv("LLM_EXTERNE_MODEL", "nvidia/nemotron-3-ultra").strip() or "nvidia/nemotron-3-ultra"
+    """Identifiant exact du catalogue NVIDIA (GET /v1/models).
+
+    « nvidia/nemotron-3-ultra » n'existe pas : l'API répondait 404 et Aya
+    retombait silencieusement sur ses fiches. Plus rapide pour un chat court :
+    nvidia/nemotron-3.5-lightning-30b-a3b.
+    """
+    defaut = "nvidia/nemotron-3-ultra-550b-a55b"
+    return os.getenv("LLM_EXTERNE_MODEL", defaut).strip() or defaut
 
 
 def _delai_externe() -> float:

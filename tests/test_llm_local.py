@@ -196,3 +196,9 @@ def test_api_externe_garde_les_memes_garde_fous(faux_modele, monkeypatch):
 def test_sans_cle_externe_on_reste_sur_ollama(faux_modele, monkeypatch):
     monkeypatch.delenv("LLM_EXTERNE_KEY", raising=False)
     assert llm_local.fournisseur() == "ollama"
+
+
+def test_modele_externe_par_defaut_existe_dans_le_catalogue(monkeypatch):
+    """Le modèle par défaut doit être un identifiant réel de l'API NVIDIA."""
+    monkeypatch.delenv("LLM_EXTERNE_MODEL", raising=False)
+    assert llm_local._modele_externe() == "nvidia/nemotron-3-ultra-550b-a55b"
