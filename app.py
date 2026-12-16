@@ -400,7 +400,11 @@ async def chat(payload: ChatRequest, request: Request, response: Response) -> di
         extrait = str(payload.reply_to.get("excerpt", ""))[:80].replace("]", "")
         if extrait:
             cite = f"[[cite:{auteur}:{extrait}]]\n"
-    chat_store.add_message(session_id, "user", cite + text, payload.lang)
+    # Une panne de stockage ne doit jamais coûter sa réponse au client.
+    try:
+        chat_store.add_message(session_id, "user", cite + text, payload.lang)
+    except Exception:  # pragma: no cover - le stockage ne bloque pas la conversation
+        logger.exception("Message client non enregistré")
 
     started = time.monotonic()
     try:
@@ -426,7 +430,10 @@ async def chat(payload: ChatRequest, request: Request, response: Response) -> di
     if wait > 0:
         await asyncio.sleep(wait)
 
-    chat_store.add_message(session_id, "assistant", result["reply"], result["lang"])
+    try:
+        chat_store.add_message(session_id, "assistant", result["reply"], result["lang"])
+    except Exception:  # pragma: no cover - le client a déjà sa réponse
+        logger.exception("Réponse non enregistrée")
     return {
         "reply": result["reply"],
         "lang": result["lang"],

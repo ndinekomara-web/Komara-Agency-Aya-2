@@ -100,8 +100,15 @@ def _dsn() -> str:
 # ---------------------------------------------------------------------------
 def _sqlite_connect() -> sqlite3.Connection:
     os.makedirs(MEMORY_DIR, exist_ok=True)
-    connection = sqlite3.connect(SQLITE_DB_PATH, check_same_thread=False)
+    # Plusieurs clients à la fois : on attend le verrou au lieu de renvoyer une erreur.
+    connection = sqlite3.connect(SQLITE_DB_PATH, timeout=15, check_same_thread=False)
     connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("PRAGMA busy_timeout=15000")
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA synchronous=NORMAL")
+    except Exception:  # pragma: no cover - réglage d'optimisation seulement
+        pass
     return connection
 
 

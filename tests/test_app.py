@@ -277,3 +277,16 @@ def test_rate_limit_blocks_flood():
         assert 429 in codes
     finally:
         aya.RATE_LIMIT = 15
+
+
+def test_une_panne_de_stockage_ne_casse_pas_la_reponse(monkeypatch):
+    """Base indisponible : le client reçoit quand même sa réponse, jamais une 500."""
+    import chat_store
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("stockage indisponible")
+
+    monkeypatch.setattr(chat_store, "add_message", boom)
+    r = client.post("/api/chat", json={"message": "Bonjour", "session_id": "panne-db"})
+    assert r.status_code == 200
+    assert r.json()["reply"].strip()
