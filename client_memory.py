@@ -14,6 +14,10 @@ que ce que le client a réellement écrit.
 """
 from __future__ import annotations
 
+import logging
+
+logger = logging.getLogger("komara.client_memory")
+
 import json
 import re
 import time
@@ -156,11 +160,20 @@ def _blank() -> dict[str, Any]:
     }
 
 
+# Mémoire de secours, en cours de processus : si la base ne répond pas, Aya continue
+# de suivre la conversation au lieu de perdre le fil ou de tomber en erreur.
+_SECOURS: dict[str, dict[str, Any]] = {}
+
+
 def get(session_id: str) -> dict[str, Any]:
     _init()
-    rows = db.run("SELECT data FROM client_profiles WHERE session_id = ?", (session_id,))
+    try:
+        rows = db.run("SELECT data FROM client_profiles WHERE session_id = ?", (session_id,))
+    except Exception:  # pragma: no cover - base indisponible
+        logger.exception("Profil non lu en base")
+        return dict(_SECOURS.get(session_id) or _blank())
     if not rows:
-        return _blank()
+        return dict(_SECOURS.get(session_id) or _blank())
     try:
         data = json.loads(rows[0]["data"])
     except (ValueError, TypeError):
@@ -173,11 +186,15 @@ def get(session_id: str) -> dict[str, Any]:
 def save(session_id: str, profile: dict[str, Any]) -> None:
     _init()
     profile["last_seen"] = time.time()
-    db.run(
-        "INSERT INTO client_profiles (session_id, data, updated_at) VALUES (?, ?, ?) "
-        "ON CONFLICT (session_id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at",
-        (session_id, json.dumps(profile, ensure_ascii=False), time.time()),
-    )
+    _SECOURS[session_id] = dict(profile)
+    try:
+        db.run(
+            "INSERT INTO client_profiles (session_id, data, updated_at) VALUES (?, ?, ?) "
+            "ON CONFLICT (session_id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at",
+            (session_id, json.dumps(profile, ensure_ascii=False), time.time()),
+        )
+    except Exception:  # pragma: no cover - base indisponible
+        logger.exception("Profil non enregistré en base")
 
 
 def forget(session_id: str) -> None:
