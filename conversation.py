@@ -1233,6 +1233,13 @@ def reprise_du_fil(profile: dict[str, Any]) -> str | None:
     sujet = _sujet_en_cours(profile)
     if not sujet:
         return None
+    # Rendez-vous déjà pris : on n'y revient pas avec « vendre ou prendre des rendez-vous ? ».
+    # On rappelle le créneau et on avance vers ce qui manque pour que Ndine confirme.
+    if profile.get("rdv_confirme"):
+        suite = ("Il me manque juste ton numéro WhatsApp pour que Ndine te le confirme."
+                 if not profile.get("phone") else
+                 "Ndine te le confirme sur WhatsApp. Tu veux ajouter quelque chose pour ton projet ?")
+        return f"Ton rendez-vous est bien noté : {profile['rdv_confirme']}. {suite}"
     question = next_question(profile, avoid="")
     return f"Pardon, je reprends simplement 😊 On parle de {sujet}. {question}"
 

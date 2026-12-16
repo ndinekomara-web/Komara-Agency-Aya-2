@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
 from typing import Any
 
 import chat_store
@@ -57,14 +58,19 @@ def slots(jours: int = JOURS) -> list[str]:
     return libres[:12]
 
 
-def proposer(profile: dict[str, Any]) -> str:
-    """Trois créneaux proposés au client, numérotés."""
-    dispo = slots()[:3]
+def proposer(profile: dict[str, Any], suivants: bool = False) -> str:
+    """Trois créneaux proposés au client, numérotés. « suivants » passe aux trois d'après."""
+    libres = slots()
+    debut = 3 if suivants and len(libres) > 3 else 0
+    if suivants and profile.get("rdv_offset"):
+        debut = (int(profile["rdv_offset"]) + 3) % max(3, len(libres))
+    dispo = libres[debut:debut + 3] or libres[:3]
     if not dispo:
         return "Je n'ai plus de créneau libre cette semaine. Laisse-moi ton numéro et Ndine t'appelle."
     profile["rdv_slots"] = dispo
+    profile["rdv_offset"] = debut
     lignes = "\n".join(f"{i + 1}. {lisible(s)}" for i, s in enumerate(dispo))
-    return f"Je te propose ces créneaux 👇\n\n{lignes}\n\nRéponds 1, 2 ou 3, ou donne-moi un autre moment."
+    return f"Je te propose ces créneaux 👇\n\n{lignes}\n\nRéponds 1, 2 ou 3, ou dis-moi « autre moment » pour d'autres horaires."
 
 
 def lisible(iso: str) -> str:
@@ -96,18 +102,42 @@ def reserver(session_id: str, slot_iso: str, profile: dict[str, Any]) -> dict[st
         f"{nom or 'Client'} · {tel or 'sans numéro'} · {service or '—'}",
     )
     profile.pop("rdv_slots", None)
+    profile.pop("rdv_offset", None)
+    profile["rdv_confirme"] = lisible(slot_iso)
     return {"id": rdv_id, "slot": slot_iso, "human": lisible(slot_iso)}
 
 
+_MOT_CHIFFRE = {"un": 1, "une": 1, "premier": 1, "premiere": 1, "première": 1, "1er": 1,
+                "deux": 2, "deuxieme": 2, "deuxième": 2, "second": 2, "seconde": 2, "2eme": 2, "2ème": 2,
+                "trois": 3, "troisieme": 3, "troisième": 3, "3eme": 3, "3ème": 3}
+
+
 def choisir(profile: dict[str, Any], texte: str) -> str | None:
-    """« 1 », « 2 », « 3 » -> le créneau correspondant."""
+    """« 2 », « le 2 », « option 3 », « deuxième » -> le créneau correspondant.
+
+    Le message doit être un vrai choix : « 2024 », « 3 sites » ou « 12 » ne réservent
+    jamais un créneau, et « 0 » ne retombe pas sur le dernier de la liste.
+    """
     dispo = profile.get("rdv_slots") or []
     if not dispo:
         return None
-    chiffre = texte.strip().strip(".!")[:1]
-    if chiffre in "123" and len(texte.strip()) <= 3:
-        return dispo[int(chiffre) - 1]
+    t = (texte or "").strip().casefold().strip(" .!?)(")
+    t = re.sub(r"^(le|la|l'|option|choix|numero|numéro|n°|creneau|créneau|je prends( le| la)?|je choisis( le| la)?)\s*", "", t).strip(" .!?")
+    if re.fullmatch(r"[1-9]", t):
+        rang = int(t)
+    else:
+        rang = _MOT_CHIFFRE.get(t, 0)
+    if 1 <= rang <= len(dispo):
+        return dispo[rang - 1]
     return None
+
+
+def autre_moment(texte: str) -> bool:
+    """Le client refuse les créneaux proposés et en veut d'autres."""
+    t = (texte or "").casefold()
+    return bool(re.search(
+        r"\b(autre (moment|jour|heure|creneau|créneau)|pas (dispo|libre)|"
+        r"plus (tard|tot|tôt)|un autre|d'autres? (creneaux|créneaux|horaires))\b", t))
 
 
 def liste(limit: int = 50) -> list[dict[str, Any]]:

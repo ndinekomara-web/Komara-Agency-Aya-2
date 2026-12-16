@@ -223,6 +223,9 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
                 f"C'est noté 🙌 Rendez-vous {rdv['human']}. "
                 "Ndine te le confirme sur WhatsApp. Tu veux ajouter quelque chose ?"
             )
+        # Créneaux déjà proposés : « autre moment » donne les suivants, sans repartir de zéro.
+        if profile.get("rdv_slots") and appointments.autre_moment(text):
+            return reply(appointments.proposer(profile, suivants=True))
         if _is_rdv_intent(text):
             return reply(appointments.proposer(profile))
 
