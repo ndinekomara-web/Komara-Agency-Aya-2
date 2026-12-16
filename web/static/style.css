@@ -17,6 +17,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body {
   margin: 0;
   height: 100%;
@@ -71,6 +72,8 @@ body::before {
   z-index: 1;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  height: 100vh;      /* secours pour les anciens navigateurs */
   height: 100dvh;
   max-width: 720px;
   margin: 0 auto;
@@ -516,3 +519,57 @@ body::before {
 }
 .reply-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reply-bar button { background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; }
+
+
+/* ---------- Telephone (Android) : le chat occupe tout l'ecran ---------- */
+@media (max-width: 699px) {
+  .app { max-width: none; }
+  .topbar { padding: calc(8px + var(--safe-t)) 10px 8px; gap: 9px; }
+  .avatar { width: 38px; height: 38px; }
+  .thread { padding: 12px 10px 4px; gap: 10px; }
+  .msg { gap: 6px; }
+  .msg .face { width: 26px; height: 26px; flex-basis: 26px; }
+  .bubble { max-width: 88%; padding: 10px 13px; font-size: 16px; line-height: 1.5; }
+  .bubble .meta { font-size: 11px; }
+  .composer { margin: 0 8px; padding: 6px 10px; gap: 6px; }
+  .composer textarea { font-size: 16px; } /* 16 px : Android ne zoome pas au clic */
+  .legal { margin: 6px 0 calc(6px + var(--safe-b)); }
+}
+
+/* Tres petits ecrans */
+@media (max-width: 360px) {
+  .bubble { max-width: 92%; font-size: 15.5px; }
+  .topbar { gap: 7px; }
+  .lang { padding: 6px 8px; }
+}
+
+/* Telephone en paysage : on rend de la hauteur au fil de discussion */
+@media (max-height: 480px) and (orientation: landscape) {
+  .topbar { padding-top: 4px; padding-bottom: 4px; }
+  .legal { display: none; }
+}
+
+
+/* ---------- Ecran tactile rendu en "version ordinateur" ----------
+   Chrome Android ignore la balise viewport dans ce mode : la page se rend a
+   ~1000-1280 px puis est reduite, ce qui donne un chat minuscule au centre.
+   On le detecte par le pointeur tactile (pas par la largeur) et on remplit
+   toute la largeur avec un texte plus grand. */
+@media (hover: none) and (pointer: coarse) and (min-width: 700px) {
+  .app { max-width: none; }
+  .topbar { padding-left: 22px; padding-right: 22px; }
+  .thread { padding: 20px 22px 8px; gap: 16px; }
+  .bubble { max-width: 78%; font-size: 21px; line-height: 1.5; padding: 14px 18px; }
+  .bubble .meta { font-size: 14px; }
+  .msg .face { width: 38px; height: 38px; flex-basis: 38px; }
+  .avatar { width: 52px; height: 52px; }
+  .who strong { font-size: 21px; }
+  .who span { font-size: 15px; }
+  .icon-btn { width: 50px; height: 50px; }
+  .lang { font-size: 17px; padding: 10px 14px; }
+  .composer { margin: 0 16px; padding: 10px 14px; }
+  .composer textarea { font-size: 21px; }
+  #send { width: 54px; height: 54px; flex-basis: 54px; }
+  .legal { font-size: 15px; }
+  .day { font-size: 15px; }
+}
