@@ -187,10 +187,26 @@ def _local_search(message: str) -> str | None:
             break
     if source:
         msg_words = {w for w in _words(message) if len(w) >= 3}
-        fiche_words = set()
+        # On compare au MEILLEUR libelle de la fiche, pas a l'union de tous : sinon
+        # « tu connais l'Afrique » se rattache a « tu me connais » par le seul mot « connais ».
+        meilleur = 0.0
         for q in source:
-            fiche_words |= {w for w in _words(q) if len(w) >= 3}
-        if not (msg_words & fiche_words):
+            q_words = {w for w in _words(q) if len(w) >= 3}
+            if not q_words:
+                continue
+            commun = msg_words & q_words
+            if not commun:
+                continue
+            couverture = len(commun) / len(q_words)      # la fiche est-elle couverte ?
+            precision = len(commun) / max(1, len(msg_words))  # le message est-il explique ?
+            meilleur = max(meilleur, min(couverture, precision))
+        # Une fiche de UN seul mot utile (« connais ») ne doit pas absorber une phrase
+        # qui parle d'autre chose (« tu connais l'Afrique ») : on exige alors que le
+        # message soit presque entierement explique par la fiche.
+        seuil = 0.75 if len(msg_words) >= 2 and all(
+            len({w for w in _words(q) if len(w) >= 3}) <= 1 for q in source
+        ) else 0.5
+        if meilleur < seuil:
             return None
 
     # Le service doit exister chez Komara Agency (règle du bot Telegram).

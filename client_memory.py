@@ -30,7 +30,13 @@ import text_norm
 STAGES = ("decouverte", "besoin", "offre", "devis", "closing", "client")
 
 _SERVICES = {
-    "chatbot": ("chatbot", "chat bot", "bot", "bots", "robot", "agent ia", "assistant virtuel", "automatisation"),
+    "chatbot": (
+        "chatbot", "chatbots", "chat bot", "chat bots", "bot", "bots", "robot", "robots",
+        "agent ia", "agents ia", "agent i.a", "agents i.a", "agent intelligent", "agents intelligents",
+        "agent conversationnel", "agents conversationnels", "ia conversationnelle",
+        "assistant virtuel", "assistants virtuels", "assistant ia", "assistants ia",
+        "automatisation", "automatiser mes reponses", "automatiser mes réponses",
+    ),
     "site": ("site", "site web", "site vitrine", "site e-commerce", "site internet", "boutique en ligne", "e-boutique"),
     "logo": ("logo", "identité visuelle", "identite visuelle", "charte graphique"),
     "affiche": ("affiche", "visuel", "flyer", "poster", "bannière", "banniere"),
@@ -43,6 +49,23 @@ _SITE_TYPES: dict[str, tuple[str, ...]] = {
     "boutique": ("boutique", "e-commerce", "ecommerce", "vendre en ligne", "boutique en ligne", "magasin en ligne"),
     "vitrine": ("vitrine", "presenter mon activite", "presenter mes services", "site simple", "site pro"),
 }
+
+
+_NEGATION_RX = re.compile(
+    r"\b(?:pas|non|ni|sans)\s+(?:un|une|le|la|l['’]|de|d['’]|du|des|mon|ma|mes)?\s*['’]?\s*"
+    r"([a-zà-ÿ0-9.\-]+(?:\s+[a-zà-ÿ0-9.\-]+)?)"
+)
+
+
+def _services_refuses(low: str) -> set[str]:
+    """Services que le client écarte : « pas un logo mais un bot », « non, pas de site »."""
+    refuses: set[str] = set()
+    for match in _NEGATION_RX.finditer(low):
+        cible = match.group(1)
+        for service, words in _SERVICES.items():
+            if any(re.search(rf"(?<![\wÀ-ÿ]){re.escape(w)}(?![\wÀ-ÿ])", cible) for w in words):
+                refuses.add(service)
+    return refuses
 
 
 def _has_word(text: str, words: tuple[str, ...]) -> bool:
@@ -270,7 +293,11 @@ def learn(session_id: str, text: str, profile: dict[str, Any] | None = None) -> 
     # un logo » -> logo). Un nouveau service remplace l'ancien : le client peut
     # changer d'avis en cours de route.
     found = []
+    # Services ecartes par le client (« pas un logo mais plutot un bot ») : on les ignore.
+    ecartes = _services_refuses(low)
     for service, words in _SERVICES.items():
+        if service in ecartes:
+            continue
         spots = [
             m.start()
             for word in words
@@ -281,9 +308,16 @@ def learn(session_id: str, text: str, profile: dict[str, Any] | None = None) -> 
     if found:
         new_service = max(found)[1]
         if new_service != profile.get("service"):
+            ancien = profile.get("service")
             profile["service"] = new_service
             profile["open_question"] = ""
             profile["last_question"] = ""
+            # Nouveau projet = nouvelle discussion : on ne reste pas bloque au « closing »
+            # (acompte, numero) d'un service que le client vient d'abandonner.
+            if ancien and profile.get("stage") in ("offre", "devis", "closing"):
+                profile["stage"] = "besoin"
+            # Le detail du site, les relances et les reponses deja dites concernaient l'ancien projet.
+            profile["relances"] = {}
 
     # Détail du site : « boutique » ou « vitrine ». Le plus tardif l'emporte, et un
     # changement de service remet le détail à zéro (un logo n'a pas de « vitrine »).
