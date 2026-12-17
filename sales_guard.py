@@ -51,8 +51,8 @@ def payment_reply(profile: dict[str, Any], lang: str = "fr") -> str:
     who = f" {prenom}" if prenom else ""
     return (
         f"C'est noté{who} 🙌 Le paiement en ligne est suspendu pour le moment, "
-        "donc on ne règle rien ici. Ta commande est enregistrée et Ndine "
-        "t'écrit pour convenir du règlement."
+        "donc on ne règle rien ici et rien n'est engagé. Ndine t'écrit sur WhatsApp "
+        "pour convenir du règlement avec toi."
     )
 
 

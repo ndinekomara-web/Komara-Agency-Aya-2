@@ -241,7 +241,16 @@ def find_answer(message: str, lang: str | None = None) -> dict[str, Any] | None:
                 return hit
 
     # Message brut d'abord ; si rien ne correspond, on retente avec les synonymes.
-    for attempt in (message, _canon(message)):
+    tentatives = [message, _canon(message)]
+    # Derniere chance orthographique : « c combsen » -> « c combien ».
+    try:
+        import normalize_text
+        corrige = normalize_text.normalize(message)
+        if corrige and corrige not in tentatives:
+            tentatives.append(corrige)
+    except Exception:
+        pass
+    for attempt in tentatives:
         message_norm = _norm(attempt)
         message_words = _words(attempt)
         best, best_score = _search(idx, languages, lang, message_norm, message_words)

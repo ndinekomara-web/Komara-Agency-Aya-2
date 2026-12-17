@@ -290,6 +290,13 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         bot_send_func(chat_id, shop_reply)
         return True
 
+    # 4e. Remerciement pur : on ferme proprement, même si une question est en attente.
+    #     Sans ça, « Ok merci beaucoup » etait lu comme un « oui » et Aya renvoyait
+    #     un prix et une demande de numero apres un au revoir.
+    if is_farewell(text, lang) and _merci_seul(text):
+        bot_send_func(chat_id, get_farewell_response(lang))
+        return True
+
     # 5. Vérifier les questions en attente
     pending = get_pending(chat_id)
     if pending:
@@ -397,7 +404,9 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         return reply(conversation.build_reply(profile, "admin:" + admin_answer[:40], "", admin_answer))
 
     # 4b. Adieux (repli si le seed n'a pas de fiche)
-    if is_farewell(text, lang):
+    # Un « merci » qui accompagne une vraie question (« merci, combien pour un site ? »)
+    # n'est pas un adieu : sinon Aya dit au revoir au lieu de repondre.
+    if is_farewell(text, lang) and _merci_seul(text):
         bot_send_func(chat_id, get_farewell_response(lang))
         return True
 
@@ -485,6 +494,27 @@ _COMMERCIAL = (
     "commander", "commande", "acheter", "achat", "panier", "payer", "paiement", "acompte",
     "rendez-vous", "rendez vous", "rdv", "réserv", "reserv",
 )
+
+
+_MOTS_POLITESSE = {
+    "ok", "okay", "okey", "d'accord", "daccord", "dac", "parfait", "super", "top", "nickel",
+    "tres", "très", "bien", "merci", "beaucoup", "mille", "thanks", "thank", "you", "thx",
+    "au", "revoir", "a", "à", "bientot", "bientôt", "bonne", "journee", "journée", "soiree",
+    "soirée", "bye", "ciao", "adieu", "salam", "alors", "et", "bah", "bon", "c'est", "cest",
+    "tout", "gentil", "gentille", "sympa", "pour", "vos", "tes", "reponses", "réponses",
+    "reponse", "réponse", "claire", "claires", "vraiment", "encore", "oui", "non", "a", "plus",
+}
+
+
+def _merci_seul(text: str) -> bool:
+    """Vrai si le message n'est QUE de la politesse (« ok merci beaucoup »)."""
+    propre = conversation._norm(text) if hasattr(conversation, "_norm") else text.casefold()
+    mots = [m for m in re.split(r"[^\wà-ÿ']+", propre) if m]
+    if not mots or len(mots) > 8:
+        return False
+    if "?" in text:
+        return False
+    return all(m in _MOTS_POLITESSE for m in mots)
 
 
 def _est_demande_commerciale(text: str) -> bool:

@@ -28,6 +28,8 @@ COMMON_FIXES = {
 
     # Prix / argent
     "prix": "prix", "prx": "prix", "combien": "combien", "comb1": "combien",
+    "combsen": "combien", "combin": "combien", "combi1": "combien", "cbn": "combien",
+    "komby1": "combien", "combien?": "combien", "kombyen": "combien",
     "cout": "coute", "coute": "coute", "couter": "coute", "couté": "coute",
     "cher": "cher", "chere": "cher", "chers": "cher", "chères": "cher",
     "devis": "devis", "dvis": "devis", "devi": "devis",

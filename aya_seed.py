@@ -96,22 +96,23 @@ SEED_QR: list[tuple[list[str], str]] = [
     # Chaque fiche finit par une question OUI/NON : OUI -> RDV/devis,
     # NON -> clôture douce (logique pending_question).
     (["qui est Komara Agency", "c'est quoi Komara Agency", "Komara Agency c'est quoi", "qui est komara", "c'est quoi komara", "présente Komara Agency", "parle moi de Komara Agency", "Komara Agency c'est qui"],
-     "Komara Agency 🇬🇳 c'est une agence digitale guinéenne 🌍 On crée des bots WhatsApp et Telegram qui vendent à ta place, des sites web, des logos, des affiches et des visuels qui font pro. Basés en Guinée, on travaille avec des clients partout, en français, anglais, arabe et espagnol. Tu as un projet en tête ? (Oui / Non)"),
+     "Komara Agency 🇬🇳 c'est une agence digitale guinéenne 🌍 On crée des bots WhatsApp et Telegram qui vendent à ta place, des sites web, des logos, des affiches et des visuels qui font pro. Basés en Guinée, on travaille avec des clients partout, en français, anglais, arabe et espagnol. Tu as un projet en tête ?"),
     (["qui est Ndine Komara", "qui est N-Dine Komara", "c'est qui Ndine Komara", "qui est le fondateur", "qui est le patron", "qui dirige Komara Agency", "c'est qui le boss", "parle moi de Ndine"],
-     "Ndine Komara 🇬🇳 est le fondateur de Komara Agency. Photographe et créateur digital basé à Conakry, il conçoit des visuels, des sites et des bots qui aident les entrepreneurs africains à vendre plus, même quand ils dorment 😴 Tu veux lui parler directement pour ton projet ? (Oui / Non)"),
+     "Ndine Komara 🇬🇳 est le fondateur de Komara Agency. Photographe et créateur digital basé à Conakry, il conçoit des visuels, des sites et des bots qui aident les entrepreneurs africains à vendre plus, même quand ils dorment 😴 Tu veux lui parler directement pour ton projet ?"),
     # VARIANTES IDENTITÉ (Boss 06/10, screenshot) : « tu fais quoi »,
     # « que fait Aya », « que fait Komara Agency »... sont la MÊME question
     # posée à la 2e ou 3e personne — Aya répond pareil peu importe la
     # conjugaison du client. Structure LISTE (Boss 10/10) : une question
     # par élément, plus jamais de séparateur « | » dans les données.
     (["tu fais quoi", "que fais tu", "que faites vous", "qu'est ce que vous faites", "que fait Aya", "que fait Komara Agency", "que propose Komara Agency", "vous faites quoi", "vos services c'est quoi"],
-     "Je vends pour toi même quand tu dors 😴 Bots WhatsApp/Telegram, sites web, logos, affiches, prises de RDV automatiques. Tape 'services' pour tout voir 👇"),
+     "Je vends pour toi même quand tu dors 😴 Bots WhatsApp/Telegram, sites web, logos, "
+     "affiches, prises de RDV automatiques. Tape 'services' pour tout voir 👇"),
     # FICHES SIGNALÉES PAR /evaluation (Boss 14/10) : 90% -> 100%.
     # Finissent sur OUI/NON : OUI -> on enchaîne RDV/devis, NON -> clôture douce.
     (["quel est le prix d'une affiche", "prix d'une affiche", "c'est combien une affiche", "combien coûte une affiche", "tarif affiche"],
-     "Une affiche pro chez Komara Agency 🇬🇳 c'est {AFFICHE}, livrée en 24 à 48h en HD, prête pour Facebook, WhatsApp et l'impression 🎨 Tu me dis juste ton activité et le message à afficher, on s'occupe du reste. On prépare la tienne ? (Oui / Non)".format(**PRICES)),
+     "Une affiche pro chez Komara Agency 🇬🇳 c'est {AFFICHE}, livrée en 24 à 48h en HD, prête pour Facebook, WhatsApp et l'impression 🎨 Tu me dis juste ton activité et le message à afficher, on s'occupe du reste. On prépare la tienne ?".format(**PRICES)),
     (["c'est quoi une automatisation", "qu'est-ce qu'une automatisation", "automatisation c'est quoi", "explique automatisation"],
-     "Une automatisation ⚙️ c'est une tâche qui se fait toute seule pendant que tu dors : le client paie, il reçoit sa facture auto. Quelqu'un commente, le bot répond. Un lead arrive, il est enregistré et relancé 🤖 Toi tu gères ton business, la machine fait le reste. Je te montre un exemple concret pour ton activité ? (Oui / Non)"),
+     "Une automatisation ⚙️ c'est une tâche qui se fait toute seule pendant que tu dors : le client paie, il reçoit sa facture auto. Quelqu'un commente, le bot répond. Un lead arrive, il est enregistré et relancé 🤖 Toi tu gères ton business, la machine fait le reste. Je te montre un exemple concret pour ton activité ?"),
     # TUNNEL VENTE BOT (Boss 25/10) : accroche > qualification >
     # collecte > prix (catalogue : Chatbot IA Vendeur 100 €, prix
     # barré 200 €) > closing. TOUTES les réponses finissent par une
@@ -214,26 +215,26 @@ SEED_QR: list[tuple[list[str], str]] = [
      f"site vitrine {PRICES['SITE']}. "
      "Un seul visuel bien fait te ramène des clients des mois entiers. On peut "
      f"commencer petit et évoluer ensuite. Je te montre ce que {PRICES['LOGO']} fait pour "
-     "ton image ? (Oui / Non)"),
+     "ton image ?"),
     # Boss 25/10 : version tunnel du boss (perte clients nuit + démo gratuite)
     (["je vais réfléchir", "je vais y réfléchir", "laisse moi réfléchir",
       "je vais penser", "let me think", "lo voy a pensar", "سأفكر"],
      "Je comprends, c'est une décision importante. Mais pense à ça : chaque "
      "jour sans bot, tu perds 5-10 clients qui t'écrivent la nuit. On te "
-     "fait la démo gratuite, tu risques rien. On tente ? (Oui / Non)"),
+     "fait la démo gratuite, tu risques rien. On tente ?"),
     (["j'ai déjà un graphiste", "j ai deja un graphiste", "j'ai déjà un prestataire",
       "j ai un graphiste", "i already have a designer", "ya tengo un diseñador"],
      "Super, ça veut dire que tu prends ton image au sérieux 💪 Regarde juste "
      "ce qu'on fait différemment : livraison 24h garantie, fichiers HD + "
      "sources inclus, et un bot qui vend pour toi en parallèle. Garde ton "
      f"graphiste pour le gros travail, teste-nous sur une affiche à {PRICES['AFFICHE']} et "
-     "compare. On fait le test ? (Oui / Non)"),
+     "compare. On fait le test ?"),
     (["pas d'argent maintenant", "pas les moyens", "je n'ai pas de budget",
       "no money now", "no budget", "sin dinero"],
      "Je capte totalement 🙏 Dans ce cas on commence GRATUITEMENT : je te "
      "montre en 5 minutes ce qu'un bot ou un visuel peut rapporter à ton "
      "business, et tu décides quand tu es prêt. L'audit est offert, aucune "
-     "obligation. Je te le prépare ? (Oui / Non)"),
+     "obligation. Je te le prépare ?"),
     (["services"],
      "On fait quatre choses, et on les fait bien : des bots WhatsApp et Telegram qui vendent à ta place, "
      "des sites web qui transforment les visiteurs en clients, des logos et des visuels qui marquent, et "
@@ -390,5 +391,44 @@ SEED_QR_ML: dict[str, list[tuple[list[str], str]]] = {
          "أنا آيا، من وكالة كومارا 🇬🇳 هذا ما نقدمه لك :\n\n🚀 1. الأتمتة ووكلاء الذكاء الاصطناعي\n> أنشئ لك موظفة ذكية تردّ وتبيع وتخدم العملاء على واتساب وتيليجرام 24/7. أنت نائم، وهي تبيع.\n\n💻 2. تصميم مواقع تبيع\n> لا مواقع ميتة. نصنع مواقع تحوّل الزوار إلى عملاء يدفعون.\n\n🎨 3. تصميم وشعارات مميزة\n> شعار وهوية ومرئيات تفرض علامتك التجارية.\n\n🎬 4. فيديو ومحتوى بالذكاء الاصطناعي\n> إعلانات ومقاطع احترافية بالذكاء الاصطناعي.\n\nباختصار: نحوّل مشروعك إلى آلة مبيعات أوتوماتيكية.\n\nاكتب:\n1🏵️ للبوت / الوكيل الذكي\n2🏵️ للموقع\n3🏵️ للشعار / المرئيات\n4🏵️ لطلب عرض سعر كامل\n\n{CONTACT_LINE_AR}".format(**FMT)),
     ],
 }
+
+
+
+
+# ── Localisation et site officiel : questions que TOUT client pose ───────────
+# L'adresse vient du site public Komara Agency (JSON-LD : Casablanca, MA).
+SEED_QR += [
+    (
+        ["vous êtes basés où", "vous etes bases ou", "où êtes-vous", "ou etes vous",
+         "vous êtes où", "ou vous etes", "c'est quoi votre adresse", "votre adresse",
+         "vous êtes de où", "vous travaillez depuis où", "vous êtes au maroc"],
+        "Komara Agency est basée à Casablanca, au Maroc 🇲🇦 et on travaille à distance "
+        "avec des clients partout. Tu veux voir nos réalisations, ou parler directement "
+        "à Ndine sur WhatsApp ?",
+    ),
+    (
+        ["quel est votre site web", "votre site web", "vous avez un site",
+         "votre site internet", "l'adresse de votre site", "votre adresse web",
+         "c'est quoi votre site", "donnez moi votre site", "votre site officiel"],
+        "Notre site : https://komaraagency.github.io/komara-agency-site/ "
+        "Tu y trouves les services, les tarifs et le formulaire de devis. "
+        "Je te donne aussi le WhatsApp de Ndine ?",
+    ),
+]
+
+
+# ── Delais reels par prestation (le client demande « combien de temps ») ─────
+SEED_QR += [
+    (
+        ["il faut combien de temps", "ca prend combien de temps", "ça prend combien de temps",
+         "c'est livre quand", "c'est livré quand", "quel est le delai", "quel est le délai",
+         "en combien de temps", "vous livrez en combien de temps", "delai de livraison",
+         "délai de livraison", "c'est pret quand", "c'est prêt quand"],
+        "Voilà nos délais habituels : logo en 24h, affiche ou visuel en 24 à 48h, "
+        "site vitrine en 7 jours, boutique en ligne en 7 à 10 jours. "
+        "Pour un bot, le délai exact est donné au devis selon les options. "
+        "Tu veux qu'on regarde pour ton projet ?",
+    ),
+]
 
 

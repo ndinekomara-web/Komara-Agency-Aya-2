@@ -293,6 +293,12 @@ def learn(session_id: str, text: str, profile: dict[str, Any] | None = None) -> 
     # un logo » -> logo). Un nouveau service remplace l'ancien : le client peut
     # changer d'avis en cours de route.
     found = []
+    # « votre site web », « ton adresse » : le client parle du site de l'AGENCE, pas d'un projet.
+    low_service = re.sub(
+        r"\b(votre|vos|ton|tes)\s+(site(\s+web)?|site\s+internet|adresse(\s+web)?)\b",
+        " ",
+        low,
+    )
     # Services ecartes par le client (« pas un logo mais plutot un bot ») : on les ignore.
     ecartes = _services_refuses(low)
     for service, words in _SERVICES.items():
@@ -301,7 +307,7 @@ def learn(session_id: str, text: str, profile: dict[str, Any] | None = None) -> 
         spots = [
             m.start()
             for word in words
-            if (m := re.search(rf"(?<![\wÀ-ÿ]){re.escape(word)}(?![\wÀ-ÿ])", low))
+            if (m := re.search(rf"(?<![\wÀ-ÿ]){re.escape(word)}(?![\wÀ-ÿ])", low_service))
         ]
         if spots:
             found.append((max(spots), service))

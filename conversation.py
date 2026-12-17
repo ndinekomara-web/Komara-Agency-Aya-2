@@ -85,7 +85,8 @@ _CONFIRMATIONS = {
     "vas-y", "vas y", "c'est bon", "ok pour moi", "je veux bien", "volontiers",
 }
 
-_THANKS_CLOSE = {"merci", "merci beaucoup", "thanks", "شكرا"}
+_THANKS_CLOSE = {"merci", "merci beaucoup", "thanks", "شكرا", "ok merci", "ok merci beaucoup",
+                 "merci a toi", "merci à toi", "merci bien", "super merci", "parfait merci"}
 
 # Texte qui ressemble à une promesse de lien : interdit si aucun lien n'existe.
 _LINK_PROMISE = re.compile(
@@ -100,8 +101,21 @@ def _norm(text: str) -> str:
     return text_norm.sans_ponctuation(text)
 
 
+def _paiement_ouvert() -> bool:
+    """Le paiement en ligne est-il actif ? Sinon, on ne le promet jamais."""
+    try:
+        import sales_guard
+        return bool(sales_guard.paiement_actif())
+    except Exception:
+        return False
+
+
 def is_confirmation(text: str) -> bool:
     cleaned = _norm(text)
+    # « Ok merci beaucoup » est un remerciement, pas un « oui » a une question :
+    # y repondre par un prix et une demande de numero casse la conversation.
+    if "merci" in cleaned or "thanks" in cleaned or "شكرا" in cleaned:
+        return False
     return cleaned in _CONFIRMATIONS or re.fullmatch(r"(oui|ok|d'accord)[\s,!.]*(merci)?", cleaned) is not None
 
 
@@ -198,6 +212,33 @@ def _reduire_lettres(mot: str) -> str:
     return re.sub(r"(.)\1{2,}", r"\1", mot)
 
 
+_SALUT_CIBLES = ("bonjour", "bonsoir", "salut", "coucou", "hello", "salam")
+
+
+def _distance(a: str, b: str) -> int:
+    """Distance d'edition : « bonjr » est a 2 de « bonjour »."""
+    if a == b:
+        return 0
+    if not a:
+        return len(b)
+    if not b:
+        return len(a)
+    prec = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prec[j] + 1, cur[j - 1] + 1, prec[j - 1] + (ca != cb)))
+        prec = cur
+    return prec[-1]
+
+
+def _salut_approche(mot: str) -> bool:
+    """« bonjr », « bjr », « bnsr », « slt » : une salutation ecrite trop vite."""
+    if len(mot) < 3:
+        return False
+    return any(_distance(mot, c) <= 2 for c in _SALUT_CIBLES)
+
+
 def is_greeting_only(text: str) -> bool:
     """Un simple bonjour, quelle que soit l'écriture : « Cc », « Coucouuu », « slt aya »."""
     norm = _norm(text)
@@ -210,7 +251,10 @@ def is_greeting_only(text: str) -> bool:
     if not reste:
         return False
     texte = " ".join(reste)
-    return texte in _GREETINGS_SMS or all(m in _GREETINGS_SMS for m in reste)
+    if texte in _GREETINGS_SMS or all(m in _GREETINGS_SMS for m in reste):
+        return True
+    # Derniere chance : une seule faute de frappe sur une salutation courte.
+    return len(reste) <= 2 and all(_salut_approche(m) for m in reste)
 
 
 def reply_returning_greeting(profile: dict[str, Any]) -> str | None:
@@ -442,10 +486,18 @@ def build_reply(
     if is_price_topic(topic_title) and profile.get("service") in _PRICE_HINT:
         memory.set_stage(profile, "offre")
         service = profile["service"]
-        return (
-            f"{_PRICE_HINT[service]} Express 24h : +30%. "
-            "Paiement : 50% au démarrage, 50% à la livraison. Je te prépare le devis ?"
+        # Le paiement en ligne est suspendu : on ne promet ni 50% ni un reglement ici.
+        try:
+            import sales_guard
+            paiement_ouvert = sales_guard.paiement_actif()
+        except Exception:
+            paiement_ouvert = False
+        suite = (
+            "Paiement : 50% au démarrage, 50% à la livraison."
+            if paiement_ouvert
+            else "Le règlement se fait avec Ndine sur WhatsApp, rien n'est prélevé ici."
         )
+        return f"{_PRICE_HINT[service]} Express 24h : +30%. {suite} Je te prépare le devis ?"
 
     body = clean_answer(answer, topic_title)
 
@@ -620,8 +672,18 @@ def reply_confirmation(profile: dict[str, Any]) -> str | None:
     if stage == "devis":
         memory.set_stage(profile, "closing")
         profile["asked_phone"] = 1
+        try:
+            import sales_guard
+            paiement_ouvert = sales_guard.paiement_actif()
+        except Exception:
+            paiement_ouvert = False
+        reglement = (
+            "c'est 50% au démarrage et 50% à la livraison"
+            if paiement_ouvert
+            else "le règlement se fait directement avec Ndine"
+        )
         return (
-            f"{hello} Pour lancer le projet, c'est 50% au démarrage et 50% à la livraison. "
+            f"{hello} Pour lancer le projet, {reglement}. "
             "Laisse-moi ton numéro WhatsApp et Ndine finalise avec toi."
         )
     if stage == "closing":
@@ -750,7 +812,11 @@ class _Prices(dict):
         builders = {
             "chatbot": lambda: (
                 f"Le bot WhatsApp vendeur, c'est {_price('BOT_WHATSAPP', '100 €')}, "
-                "avec les devis, les relances et le paiement."
+                + (
+                    "avec les devis, les relances et le paiement."
+                    if _paiement_ouvert()
+                    else "avec les devis et les relances."
+                )
             ),
             "site": lambda: f"Un site vitrine, c'est {_price('SITE', '250 €')}, livré en 7 jours.",
             "logo": lambda: f"Un logo, c'est {_price('LOGO', '50 €')}, livré en 24h.",
@@ -978,6 +1044,14 @@ def _to_second_person(text: str) -> str:
     return text
 
 
+_POLITESSE_RX = re.compile(
+    r"\b(merci|merci beaucoup|ok|okay|d'accord|daccord|parfait|super|top|nickel|génial|genial|"
+    r"cool|bien|très bien|tres bien|bonne journée|bonne journee|bonne soirée|bonne soiree|"
+    r"au revoir|a bientot|à bientôt|bye|salam|bonjour|bonsoir|salut)\b",
+    re.IGNORECASE,
+)
+
+
 def _activity_phrase(text: str, sector: str) -> str:
     """Reprend l'activité du client avec ses mots, à la 2e personne, sans phrase bancale."""
     clean = text.strip(" .!?,;")
@@ -1007,6 +1081,9 @@ def _activity_phrase(text: str, sector: str) -> str:
         return ""
 
     # Réponse courte (« la mode », « coach sportif », « restaurant »)
+    # Une politesse n'est pas une activite : « Ok merci beaucoup, c'est noté » n'a aucun sens.
+    if _POLITESSE_RX.search(clean) and not re.search(r"\b(je|j['’])\b", clean):
+        return ""
     if 0 < len(clean.split()) <= 4:
         return f"{_to_second_person(clean).capitalize()}, c'est noté. "
     return f"Une activité dans {sector}, c'est noté. " if sector else ""
