@@ -6,6 +6,7 @@ lisible sur téléphone, imprimable, et ne casse jamais un déploiement.
 """
 from __future__ import annotations
 
+import os
 import time
 from typing import Iterable
 
@@ -71,6 +72,25 @@ def build_quote_pdf(
 ) -> bytes:
     """Facture proforma d'une demande de devis."""
     date = time.strftime("%d/%m/%Y", time.gmtime(created_at or time.time()))
+    # Le service arrive en cle interne (« chatbot ») : le client doit lire un vrai libelle.
+    libelles = {
+        "chatbot": "Bot WhatsApp", "bot": "Bot WhatsApp", "site": "Site web ou boutique en ligne",
+        "logo": "Logo", "affiche": "Affiche ou visuel", "retouche": "Retouche photo",
+        "video": "Video", "moderation": "Moderation de page", "agent_ia": "Agent IA",
+    }
+    service_lisible = libelles.get((service or "").strip().lower(), service or "Non precise")
+    # Le paiement en ligne est suspendu par defaut : le devis ne doit pas annoncer 50/50.
+    paiement_ouvert = (os.getenv("PAYMENT_ENABLED", "0") or "0").strip() == "1"
+    condition = (
+        "50 % a la commande, 50 % a la livraison."
+        if paiement_ouvert
+        else "Reglement direct avec Ndine, aucun prelevement en ligne."
+    )
+    moyens = (os.getenv("PAYMENT_METHODS") or "").strip() or (
+        "Orange Money, MTN, paiement mobile, virement."
+        if paiement_ouvert
+        else "Virement ou paiement mobile, a convenir avec Ndine."
+    )
     lines: list[tuple[str, int, bool]] = [
         ("KOMARA AGENCY", 22, True),
         ("Bots, sites, logos et automatisation", 11, False),
@@ -81,14 +101,14 @@ def build_quote_pdf(
         (f"Date : {date}", 11, False),
         ("", 10, False),
         ("Service demande", 12, True),
-        (service or "Non precise", 11, False),
+        (service_lisible, 11, False),
         ("", 10, False),
         ("Budget annonce par le client", 12, True),
         (budget or "A confirmer", 11, False),
         ("", 10, False),
         ("Conditions", 12, True),
-        ("50 % a la commande, 50 % a la livraison.", 11, False),
-        ("Orange Money, MTN, paiement mobile, virement.", 11, False),
+        (condition, 11, False),
+        (moyens, 11, False),
         ("Devis valable 30 jours.", 11, False),
     ]
     if deposit_link:

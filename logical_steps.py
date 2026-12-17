@@ -87,6 +87,15 @@ def process_devis_step(chat_id: int, user_text: str, lang: str) -> str | None:
 
     elif state == "devis_budget":
         flow["data"]["budget"] = user_text
+        # Sans ça, le devis PDF affichait « A confirmer » alors que le client
+        # venait de donner son budget.
+        try:
+            import client_memory
+            profil = client_memory.get(chat_id)
+            profil["budget"] = user_text
+            client_memory.save(chat_id, profil)
+        except Exception:
+            pass
         set_flow_state(chat_id, "devis_confirm", flow["data"])
 
         messages = {

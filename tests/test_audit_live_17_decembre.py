@@ -117,3 +117,14 @@ def test_menu_devis_aligné_sur_le_catalogue():
 
     texte = logical_steps.start_devis_flow(999001, "fr")
     assert "Site web" in texte and "Accompagnement digital" not in texte
+
+
+def test_devis_pdf_coherent():
+    """Le devis doit afficher un libelle lisible, le budget reel, et pas de 50/50 si suspendu."""
+    import invoices
+
+    pdf = invoices.build_quote_pdf("AYA-00009", "chatbot", "30000")
+    assert b"Bot WhatsApp" in pdf
+    assert b"30000" in pdf
+    assert b"50 %" not in pdf
+    assert b"Reglement direct" in pdf
