@@ -1047,7 +1047,8 @@ def _to_second_person(text: str) -> str:
 _POLITESSE_RX = re.compile(
     r"\b(merci|merci beaucoup|ok|okay|d'accord|daccord|parfait|super|top|nickel|génial|genial|"
     r"cool|bien|très bien|tres bien|bonne journée|bonne journee|bonne soirée|bonne soiree|"
-    r"au revoir|a bientot|à bientôt|bye|salam|bonjour|bonsoir|salut)\b",
+    r"au revoir|a bientot|à bientôt|bye|salam|bonjour|bonsoir|salut|"
+    r"trop cher|tres cher|très cher|cher|pas les moyens|pas d'argent|hors budget)\b",
     re.IGNORECASE,
 )
 

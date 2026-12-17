@@ -2,6 +2,7 @@
 Routeur de messages : découpe la logique de _process_text en fonctions modulaires.
 Chaîne de responsabilité pour traiter les messages dans le bon ordre.
 """
+import os
 import re
 import appointments
 import brain_local
@@ -65,6 +66,64 @@ def _is_tracking_intent(text: str) -> bool:
     return bool(_SUIVI.search(text or ""))
 
 
+_RX_AGENCE_ADRESSE = re.compile(
+    r"\b(vous\s+(?:etes|êtes)\s+bas[ée]s?|ou\s+(?:etes|êtes)[- ]vous|vous\s+(?:etes|êtes)\s+ou\b|"
+    r"votre\s+adresse|c.est\s+quoi\s+votre\s+adresse|vous\s+travaillez\s+(?:depuis|d.ou))",
+    re.IGNORECASE,
+)
+_RX_AGENCE_SITE = re.compile(
+    r"\b(votre\s+site(?:\s+(?:web|internet|officiel))?|l.adresse\s+de\s+votre\s+site|votre\s+adresse\s+web)",
+    re.IGNORECASE,
+)
+
+_AGENCE_REPONSES = {
+    "adresse": {
+        "fr": "Komara Agency est basée à Casablanca, au Maroc 🇲🇦 et on travaille à distance "
+              "avec des clients partout. Tu veux voir nos réalisations, ou parler directement "
+              "à Ndine sur WhatsApp ?",
+        "en": "Komara Agency is based in Casablanca, Morocco 🇲🇦 and we work remotely with "
+              "clients everywhere. Want to see our work, or talk to Ndine directly on WhatsApp ?",
+        "ar": "مقر كومارا إيجنسي في الدار البيضاء بالمغرب 🇲🇦 ونعمل عن بعد مع عملاء في كل مكان. "
+              "هل تريد رؤية أعمالنا أو التحدث مباشرة مع ندين على واتساب؟",
+    },
+    "site": {
+        "fr": "Notre site : https://komaraagency.github.io/komara-agency-site/ "
+              "Tu y trouves les services, les tarifs et le formulaire de devis. "
+              "Je te donne aussi le WhatsApp de Ndine ?",
+        "en": "Our site: https://komaraagency.github.io/komara-agency-site/ "
+              "You will find the services, the prices and the quote form there. "
+              "Shall I give you Ndine's WhatsApp too ?",
+        "ar": "موقعنا: https://komaraagency.github.io/komara-agency-site/ "
+              "تجد فيه الخدمات والأسعار واستمارة طلب عرض السعر. هل أعطيك رقم واتساب ندين أيضاً؟",
+    },
+}
+
+
+def _reponse_agence(text: str, lang: str) -> str | None:
+    """Repond aux questions sur l'agence elle-meme, quel que soit le projet en cours."""
+    propre = (text or "").strip()
+    if not propre:
+        return None
+    if _RX_AGENCE_SITE.search(propre):
+        table = _AGENCE_REPONSES["site"]
+    elif _RX_AGENCE_ADRESSE.search(propre):
+        table = _AGENCE_REPONSES["adresse"]
+    else:
+        return None
+    return table.get(lang) or table["fr"]
+
+
+def _base_publique() -> str:
+    """Adresse publique de l'app, pour que le client puisse ouvrir le lien."""
+    for nom in ("PUBLIC_BASE_URL", "RAILWAY_PUBLIC_DOMAIN", "APP_BASE_URL"):
+        valeur = (os.getenv(nom) or "").strip().rstrip("/")
+        if valeur:
+            if not valeur.startswith("http"):
+                valeur = "https://" + valeur
+            return valeur
+    return "https://web-production-7ea889c0.up.railway.app"
+
+
 def _devis_lien(chat_id, profile, lang: str) -> str:
     """Crée le devis et renvoie son lien, à ajouter à la réponse."""
     service = profile.get("service", "") or "projet"
@@ -73,7 +132,7 @@ def _devis_lien(chat_id, profile, lang: str) -> str:
     if not rows:
         return ""
     qid = int(rows[0]["id"])
-    lien = f"/api/quotes/{qid}/devis.pdf?session_id={chat_id}"
+    lien = f"{_base_publique()}/api/quotes/{qid}/devis.pdf?session_id={chat_id}"
     return (
         f"\n\nTon devis est prêt, tu peux le télécharger ici : {lien}\n"
         "Ndine te confirme le délai sur WhatsApp."
@@ -283,6 +342,14 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         if order_reply:
             bot_send_func(chat_id, order_reply)
             return True
+
+    # 4c. Question factuelle sur l'AGENCE (adresse, site officiel) : elle passe avant
+    #     le tunnel, sinon « quel est votre site web ? » etait lu comme « je veux un site »
+    #     et le client recevait un prix au lieu de l'adresse demandee.
+    reponse_agence = _reponse_agence(text, lang)
+    if reponse_agence:
+        bot_send_func(chat_id, reponse_agence)
+        return True
 
     # 4d. Catalogue, panier, ajout, commande
     shop_reply = checkout.handle(chat_id, text, lang)

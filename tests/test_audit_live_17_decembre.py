@@ -87,3 +87,33 @@ def test_jamais_de_paiement_annonce_si_suspendu(monkeypatch):
     assert conversation._paiement_ouvert() is False
     rep = _repond("Je veux un bot WhatsApp pour ma boutique", "paiement-1")
     assert "50 %" not in rep and "50%" not in rep, rep
+
+
+def test_lien_de_devis_absolu():
+    """Un chemin relatif est inutilisable dans WhatsApp : le lien doit etre complet."""
+    import message_router
+
+    lien = message_router._base_publique()
+    assert lien.startswith("https://"), lien
+
+
+def test_objection_non_recopiee():
+    rep = _repond("C'est trop cher", "objection-1")
+    assert not rep.lower().startswith("très bien 👌 c'est trop cher"), rep
+
+
+def test_question_sur_l_agence_pendant_un_projet():
+    """« Vous etes bases ou ? » ne doit pas etre avale par le tunnel en cours."""
+    sid = "agence-en-cours"
+    _repond("Je veux un bot WhatsApp pour ma boutique", sid)
+    rep = _repond("Vous êtes basés où ?", sid)
+    assert "Casablanca" in rep, rep
+    rep2 = _repond("Quel est votre site web ?", sid)
+    assert "komaraagency.github.io" in rep2, rep2
+
+
+def test_menu_devis_aligné_sur_le_catalogue():
+    import logical_steps
+
+    texte = logical_steps.start_devis_flow(999001, "fr")
+    assert "Site web" in texte and "Accompagnement digital" not in texte
