@@ -42,9 +42,9 @@ def start_devis_flow(chat_id: int, lang: str) -> str:
     set_flow_state(chat_id, "devis_services", {})
 
     messages = {
-        "fr": "Avec plaisir 🙌 On part sur quoi ? Dis-moi le numéro 👇\n\n1️⃣ Bot WhatsApp\n2️⃣ Bot Telegram ou chatbot IA\n3️⃣ Design graphique\n4️⃣ Accompagnement digital",
-        "ar": "ممتاز! لتحضير عرض سعر، ما هي الخدمة التي تهمك؟\n\n1️⃣ بوت واتساب\n2️⃣ بوت تلغرام أو روبوت محادثة\n3️⃣ تصميم غرافيك\n4️⃣ مواكبة رقمية\n\nأجب بالرقم.",
-        "en": "Great! To prepare a quote, which service interests you?\n\n1️⃣ WhatsApp bot\n2️⃣ Telegram bot or AI chatbot\n3️⃣ Graphic design\n4️⃣ Digital support\n\nReply with the number.",
+        "fr": "Avec plaisir 🙌 On part sur quoi ? Dis-moi le numéro 👇\n\n1️⃣ Bot WhatsApp\n2️⃣ Bot Telegram ou chatbot IA\n3️⃣ Site web ou boutique en ligne\n4️⃣ Logo, affiche ou visuel",
+        "ar": "ممتاز! لتحضير عرض سعر، ما هي الخدمة التي تهمك؟\n\n1️⃣ بوت واتساب\n2️⃣ بوت تلغرام أو روبوت محادثة\n3️⃣ موقع إلكتروني أو متجر\n4️⃣ شعار أو لوحة أو مرئي\n\nأجب بالرقم.",
+        "en": "Great! To prepare a quote, which service interests you?\n\n1️⃣ WhatsApp bot\n2️⃣ Telegram bot or AI chatbot\n3️⃣ Website or online store\n4️⃣ Logo, poster or visual\n\nReply with the number.",
     }
     set_pending(chat_id, "choice", "devis_services")
     return messages.get(lang, messages["fr"])
@@ -71,8 +71,8 @@ def process_devis_step(chat_id: int, user_text: str, lang: str) -> str | None:
         services = {
             1: "Bot WhatsApp",
             2: "Bot Telegram / chatbot IA",
-            3: "Design graphique",
-            4: "Accompagnement digital",
+            3: "Site web ou boutique en ligne",
+            4: "Logo, affiche ou visuel",
         }
         flow["data"]["service"] = services.get(num, "Autre")
         set_flow_state(chat_id, "devis_budget", flow["data"])
