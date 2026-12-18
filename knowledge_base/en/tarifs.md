@@ -12,4 +12,4 @@ A showcase website is €250, delivered in 7 days.
 A scripted Telegram bot with button catalog is €50. A WhatsApp sales bot with quotes, follow-ups and payment is €100. A Premium AI agent, multilingual with memory, is €150. Monthly maintenance is €50 per month, with updates and support.
 
 ## Payment
-50% to start, 50% on delivery. We accept Orange Money, MTN, mobile money and bank transfer.
+Payment is arranged directly with Ndine: nothing is charged online for now.

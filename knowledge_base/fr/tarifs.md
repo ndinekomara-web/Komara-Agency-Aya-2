@@ -12,4 +12,4 @@ Un site vitrine, c'est 250 €, livré en 7 jours.
 Un bot Telegram scripté avec catalogue à boutons, 50 €. Un bot WhatsApp vendeur avec devis, relances et paiement, 100 €. Un agent IA Premium multilingue avec mémoire, 150 €. La maintenance mensuelle, 50 € par mois, avec mises à jour et support.
 
 ## Paiement
-50% pour démarrer, 50% à la livraison. On accepte Orange Money, MTN, mobile money et virement.
+Le règlement se convient directement avec Ndine : aucun prélèvement en ligne pour l'instant.

@@ -443,7 +443,12 @@ SEED_QR += [
          "vous etes disponibles a distance", "vous êtes disponibles à distance", "travail a distance",
          "je suis en guinee", "je suis en guinée", "je suis au maroc", "je suis a casablanca",
          "je suis à casablanca", "je suis hors du maroc", "je suis en afrique", "je suis a l etranger",
-         "moi je suis en guinee", "et si je suis en guinee"],
+         "moi je suis en guinee", "et si je suis en guinee",
+         "vous êtes à conakry", "vous etes a conakry", "vous êtes à kindia", "vous etes a kindia",
+         "vous êtes en guinée", "vous etes en guinee",
+         "vous êtes à casablanca", "vous etes a casablanca",
+         "vous livrez à dakar", "vous livrez a dakar", "vous livrez à abidjan", "vous livrez a abidjan",
+         "vous livrez à paris", "vous livrez a paris", "vous livrez partout", "vous livrez partout ?"],
         "Oui 😊 Komara Agency 🇬🇳 travaille en ligne et à distance, donc où que tu sois "
         "c'est possible : tout se passe par WhatsApp, e-mail et visioconférence. "
         "Tu es basé où, toi ?",
@@ -464,3 +469,142 @@ SEED_QR_ML.setdefault("ar", []).extend([
         "تلقى فيه الخدمات والأسعار واستمارة طلب عرض السعر. بغيتي رقم واتساب ندين؟",
     ),
 ])
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# EXTENSION 18 DECEMBRE 2026 — 27 fiches integrees apres controle de coherence.
+# Ecartees volontairement : les fiches qui annoncaient « 50 % au demarrage »
+# (le paiement en ligne est suspendu) et celles qui inventaient des moyens de
+# paiement ou des engagements non valides (demo gratuite, support 7 jours,
+# 200 phrases, formation, 2-3 retouches incluses).
+# ══════════════════════════════════════════════════════════════════════════
+SEED_QR += [
+    # ── Boutique en ligne ──
+    (["je veux une boutique en ligne", "je veux un site e-commerce", "je veux vendre en ligne",
+      "boutique en ligne prix", "c'est combien une boutique", "je veux une boutique"],
+     "Excellent choix 🚀 Une boutique en ligne, c'est un projet sur mesure : catalogue, panier "
+     "et paiement. Le site vitrine, lui, c'est {SITE}. Dis-moi ce que tu vends et je te prépare "
+     "le devis de la boutique. Tu vends quoi comme produits ?".format(**FMT)),
+    (["vous faites du e-commerce", "vous faites des boutiques", "site de vente en ligne"],
+     "Oui, on fait des boutiques en ligne : catalogue, panier, paiement et suivi des commandes, "
+     "avec un bot qui relance les paniers abandonnés. Tu as déjà tes produits en photo ?"),
+
+    # ── Bot Telegram ──
+    (["bot telegram", "bot pour telegram", "prix bot telegram", "c'est combien telegram"],
+     "Oui, on fait aussi les bots Telegram 🤖 C'est {TELEGRAM} : il répond, vend et prend les "
+     "commandes 24h/24, comme sur WhatsApp. Tu veux le même bot sur WhatsApp et Telegram ?".format(**FMT)),
+    (["difference whatsapp telegram", "différence whatsapp telegram", "whatsapp ou telegram",
+      "lequel choisir whatsapp telegram"],
+     "WhatsApp, c'est là où tes clients sont déjà : parfait pour vendre. Telegram est plus "
+     "puissant pour les groupes, les canaux et les gros catalogues. Le mieux, c'est les deux "
+     "avec le même bot. On fait ça pour toi ?"),
+
+    # ── Branding ──
+    (["c'est quoi un branding", "c'est quoi l'identité visuelle", "pack branding"],
+     "Le branding, c'est ton image complète : logo, couleurs, polices et le style de tous tes "
+     "visuels. Quand c'est pro, les gens te font confiance et achètent plus cher. Notre pack "
+     "premium à {PACK_PREMIUM} inclut logo, identité et 3 visuels. On lance le tien ?".format(**FMT)),
+    (["je veux refaire mon logo", "refaire mon logo", "mon logo est moche", "moderniser mon logo"],
+     "C'est notre spécialité 💪 Envoie-moi ton ancien logo et ce que tu n'aimes pas, et on te "
+     "prépare une première version moderne en 24h pour {LOGO}. Tu me l'envoies ?".format(**FMT)),
+
+    # ── Facturation ──
+    (["vous faites facture", "vous donnez une facture", "recu de paiement", "reçu de paiement"],
+     "Oui, bien sûr 🧾 Tu reçois une facture proforma pour chaque demande, avec le détail de la "
+     "prestation. Tu veux la facture à quel nom ?"),
+
+    # ── Délais et urgence ──
+    (["c'est urgent", "j'ai besoin urgent", "en express", "livraison express", "c'est pour demain",
+      "je veux ça aujourd'hui", "délai express", "delai express"],
+     "On peut faire en express ⚡ +30% pour une livraison en 24h sur un logo ou une affiche. "
+     "Pour un site ou un bot urgent, donne-moi ta date limite exacte et je te dis si on peut "
+     "la tenir. C'est pour quand ?"),
+    (["vous travaillez le weekend", "vous êtes ouverts dimanche", "vous travaillez la nuit"],
+     "Moi je réponds 24h/24 😊 Pour le reste, envoie ton projet maintenant et l'équipe te "
+     "répond dans la journée. C'est quoi ton projet ?"),
+
+    # ── Confiance ──
+    (["vous êtes fiables", "c'est une arnaque", "comment je sais que c'est sérieux",
+      "vous êtes une vraie agence", "je peux vous faire confiance"],
+     "Tu as raison de demander 🙏 On est Komara Agency 🇬🇳, une agence digitale avec des clients "
+     "en Guinée, au Maroc et en France. On travaille en ligne et à distance, et tu reçois une "
+     "facture pour chaque demande. Tu veux voir notre portfolio ?"),
+    (["montre moi des exemples", "montre moi ton travail", "vous avez des exemples",
+      "exemples de logos", "exemples de sites"],
+     "Avec plaisir 📂 Dis-moi ton secteur : restaurant, boutique, coiffure, immobilier, autre ? "
+     "Et je te montre des exemples dans ton domaine. C'est quoi ton activité ?"),
+    (["vous avez des avis clients", "avis clients", "témoignages", "vos clients sont contents"],
+     "Bonne question 😊 Le mieux, c'est de voir le travail : dis-moi ton projet et je te montre "
+     "des réalisations dans ton secteur. Tu fais quoi comme business ?"),
+
+    # ── Déroulé d'une commande ──
+    (["comment ça se passe", "comment ca se passe", "comment on commence", "comment on procède",
+      "les étapes", "les etapes"],
+     "Simple 👇 1. Tu me dis ton projet 2. Je te fais un devis gratuit 3. Tu valides le devis "
+     "avec Ndine 4. Tu reçois une première version en 24h pour un logo ou une affiche, 7 jours "
+     "pour un site 5. On corrige jusqu'à ce que tu valides 6. Tu reçois tout en HD. "
+     "On commence par l'étape 1 ?"),
+    (["je peux modifier après", "je peux modifier apres", "modifications", "retouches incluses",
+      "si je n'aime pas"],
+     "On corrige jusqu'à ce que tu sois satisfait 💪 Si la première direction ne te plaît pas, "
+     "on repart sur une autre. L'objectif, c'est que tu sois fier de ton visuel. On lance ?"),
+    (["vous livrez quoi exactement", "je reçois quoi", "je recois quoi", "fichiers livrés"],
+     "Tu reçois tout en HD : les fichiers PNG et JPG pour WhatsApp et Facebook, plus les fichiers "
+     "sources pour ton imprimeur ou ton graphiste. Pour un site, tu reçois le lien et les accès. "
+     "Pour un bot, il est installé et prêt à répondre. Tu veux lequel ?"),
+
+    # ── Réseaux sociaux ──
+    (["vous gérez instagram", "gestion instagram", "community manager", "vous gérez les réseaux"],
+     "Oui, on gère tes réseaux : posts, visuels, réponses aux messages et modération. Ça se "
+     "chiffre selon le volume. Ta page est sur Instagram, Facebook ou TikTok ? Envoie-moi le lien."),
+    (["je veux plus d'abonnés", "plus de followers", "grandir sur instagram", "plus de clients sur facebook"],
+     "On ne vend pas de faux abonnés, on fait mieux : des visuels et des Reels qui attirent de "
+     "vrais clients, plus un bot qui transforme les commentaires en ventes. On regarde ta page "
+     "et je te fais un audit gratuit ?"),
+    (["publicité facebook", "pub facebook", "facebook ads", "faire de la pub"],
+     "Oui, on crée les visuels et les vidéos pour tes pubs Facebook et Instagram, avec le bot "
+     "qui récupère les contacts qui cliquent. Tu as déjà un budget pub en tête ?"),
+
+    # ── Objections ──
+    (["mon cousin fait ça gratuit", "mon ami fait ça", "je connais quelqu'un qui fait moins cher",
+      "j'ai trouvé moins cher ailleurs"],
+     "Je comprends 😊 Ton cousin peut te dépanner, mais nous on te livre en 24h, en HD, avec "
+     "facture et retouches. Un visuel raté fait perdre des clients. Teste-nous sur une seule "
+     "affiche à {AFFICHE}, tu compares, et tu décides. On tente le test ?".format(**FMT)),
+    (["je reviens plus tard", "je te recontacte", "je vais voir", "je te tiens au courant"],
+     "Pas de souci, je reste là 😊 Mais je te garde une place : dis-moi ton projet maintenant, "
+     "je te prépare le devis gratuit et tu le gardes pour quand tu es prêt, sans engagement. "
+     "C'est quoi ton projet ?"),
+    (["je n'ai pas de logo", "je n'ai pas de nom", "je n'ai pas encore de business", "je débute", "je debute"],
+     "C'est parfait pour commencer avec nous 🚀 On t'aide depuis zéro : le nom, le logo, la page "
+     "et le bot. Beaucoup de clients ont commencé comme ça. Dis-moi ton idée, même si c'est "
+     "flou, on la clarifie ensemble ?"),
+
+    # ── Questions techniques sur le bot ──
+    (["le bot répond en quelle langue", "le bot parle arabe", "le bot parle anglais", "le bot parle espagnol"],
+     "Le bot parle français, arabe, anglais et espagnol, et il détecte la langue du client tout "
+     "seul 🌍 Ton client écrit en arabe, il répond en arabe. Tu veux quelles langues pour ton bot ?"),
+    (["le bot peut prendre les commandes", "le bot prend commande", "le bot envoie la localisation"],
+     "Oui, c'est son job 💪 Il prend la commande, demande le nom, la ville et le quartier, "
+     "calcule le total et t'envoie tout sur WhatsApp pour que tu livres. "
+     "Tu veux qu'on configure ça pour tes produits ?"),
+    (["et si le bot ne comprend pas", "si le bot bug", "le bot se trompe"],
+     "Si le bot ne comprend pas, il te passe la main : tu récupères le client sur WhatsApp avec "
+     "l'historique. Tu ne perds pas le contact. Et on améliore le bot avec tes vraies questions."),
+    (["le bot fonctionne sans internet", "il faut internet pour le bot"],
+     "Le bot a besoin d'internet pour répondre, comme WhatsApp. Mais lui, il ne dort jamais : "
+     "il répond même à 3h du matin pendant que tu dors 😴"),
+]
+
+
+# ── Moyens de paiement : aucun moyen non confirme, rien n'est preleve en ligne ──
+SEED_QR += [
+    (
+        ["vous acceptez orange money", "vous acceptez mtn", "vous acceptez wave",
+         "vous acceptez paypal", "vous acceptez virement", "vous acceptez les virements",
+         "moyens de paiement", "quels moyens de paiement"],
+        "Le règlement se convient directement avec Ndine, et rien n'est prélevé en ligne "
+        "pour le moment 😊 Il te dira ce qui est possible selon ton pays. "
+        "Tu es dans quel pays ?",
+    ),
+]
