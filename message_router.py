@@ -77,6 +77,12 @@ _RX_AGENCE_SITE = re.compile(
 )
 
 # Le client repose la meme question : on repond autrement, sans rien inventer.
+_ACCROCHE_RX = re.compile(
+    r"^(?:(?:je te le redis simplement|pour (?:etre|être) clair|en r[ée]sum[ée]|je reprends|"
+    r"sans jargon|pardon,?\s*je reprends simplement)\s*[:\u263a\U0001F60A\U0001F60B\u270D\U0001F91D\s]*)+",
+    re.IGNORECASE,
+)
+
 _ENTETES_RELANCE = (
     "Je te le redis simplement 😊 ",
     "Pour être clair : ",
@@ -105,15 +111,20 @@ def _reformuler_si_repetition(message: str, profile: dict) -> str:
         vues.append(actuelle)
         profile["reponses_vues"] = vues[-6:]
         return message
-    n = int(profile.get("relances_repetition", 0) or 0)
+    n = len(vues) - 1  # une accroche differente a chaque repetition
     profile["relances_repetition"] = n + 1
     entete = _ENTETES_RELANCE[n % len(_ENTETES_RELANCE)]
+    # Une reponse qui commence deja par une accroche ne doit pas en recevoir une
+    # deuxieme : « Pour etre clair : Pardon, je reprends simplement » (vu en direct).
+    actuelle = _ACCROCHE_RX.sub("", actuelle).strip() or actuelle
     phrases = [p.strip() for p in re.split(r"(?<=[.!?])\s+", actuelle) if p.strip()]
     if not phrases:
         return message
     coeur = phrases[0]
     question = phrases[-1] if len(phrases) > 1 and phrases[-1].endswith("?") else ""
     texte = f"{entete}{coeur}"
+    vues.append(texte)
+    profile["reponses_vues"] = vues[-6:]
     if question and question != coeur:
         texte = f"{texte} {question}"
     return texte
