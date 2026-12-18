@@ -1,4 +1,4 @@
-# Tarifs — Komara Agency 🇬🇳
+# Tarifs — Komara Agency 🇲🇦
 
 Tous les prix sont en euros. Express 24h : +30%.
 

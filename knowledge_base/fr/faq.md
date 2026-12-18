@@ -1,7 +1,7 @@
-# FAQ Komara Agency 🇬🇳
+# FAQ Komara Agency 🇲🇦
 
 ## Qui es-tu
-Je suis Aya, l'assistante digitale de Komara Agency 🇬🇳. On crée des bots qui vendent, des automatisations et des visuels qui marquent.
+Je suis Aya, l'assistante digitale de Komara Agency 🇲🇦. On crée des bots qui vendent, des automatisations et des visuels qui marquent.
 
 ## Quels sont les délais
 Bot scripté : 48h à 7 jours selon les fonctionnalités. Les délais exacts sont confirmés au devis.

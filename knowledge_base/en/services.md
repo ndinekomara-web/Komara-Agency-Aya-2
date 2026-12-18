@@ -1,4 +1,4 @@
-# Our Services — Komara Agency 🇬🇳
+# Our Services — Komara Agency 🇲🇦
 
 ## Telegram and WhatsApp Bots
 We build bots that sell for you while you sleep:

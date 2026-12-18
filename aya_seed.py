@@ -66,7 +66,7 @@ SEED_QR: list[tuple[list[str], str]] = [
     (["salut"],
      "Salut mon ami 👋 Moi c'est Aya, de Komara Agency. Dis-moi ce que tu veux lancer et on s'en occupe ensemble."),
     (["bonjour"],
-     "Bonjour et bienvenue chez Komara Agency 🇬🇳 On crée des bots qui vendent, des sites et des visuels qui marquent. Tu veux voir nos services ? Dis-moi 'services' 👇"),
+     "Bonjour et bienvenue chez Komara Agency 🇲🇦 On crée des bots qui vendent, des sites et des visuels qui marquent. Tu veux voir nos services ? Dis-moi 'services' 👇"),
     (["bonsoir"],
      "Bonsoir 🌙 Toujours dispo pour parler business ! Dis-moi ton projet et je te guide. Tu veux voir nos services ?"),
     (["ça va"],
@@ -89,16 +89,16 @@ SEED_QR: list[tuple[list[str], str]] = [
      "les devis et je suis les commandes pour lui. Si tu préfères lui parler en direct, dis-le-moi "
      "et je te le passe tout de suite. Tu veux lancer quoi ?"),
     (["qui es-tu", "qui es tu", "qui est tu", "qui êtes vous", "tu es qui"],
-     "Moi c'est Aya, de Komara Agency 🇬🇳 Je réponds aux clients, je prépare les devis et je suis les commandes pour Ndine, 24h/24, en français, arabe, anglais et espagnol."),
+     "Moi c'est Aya, de Komara Agency 🇲🇦 Je réponds aux clients, je prépare les devis et je suis les commandes pour Ndine, 24h/24, en français, arabe, anglais et espagnol."),
     # IDENTITÉ AGENCE / FONDATEUR (Boss 14/10, screenshots : « Qui est
     # Komara Agency », « C'est quoi Komara Agency », « Qui est Ndine Komara »
     # recevaient le slogan des services au lieu d'une vraie présentation).
     # Chaque fiche finit par une question OUI/NON : OUI -> RDV/devis,
     # NON -> clôture douce (logique pending_question).
     (["qui est Komara Agency", "c'est quoi Komara Agency", "Komara Agency c'est quoi", "qui est komara", "c'est quoi komara", "présente Komara Agency", "parle moi de Komara Agency", "Komara Agency c'est qui"],
-     "Komara Agency 🇬🇳 c'est une agence digitale guinéenne 🌍 On crée des bots WhatsApp et Telegram qui vendent à ta place, des sites web, des logos, des affiches et des visuels qui font pro. Basés en Guinée, on travaille avec des clients partout, en français, anglais, arabe et espagnol. Tu as un projet en tête ?"),
+     "Komara Agency 🇲🇦 c'est une agence digitale basée à Casablanca 🌍 On crée des bots WhatsApp et Telegram qui vendent à ta place, des sites web, des logos, des affiches et des visuels qui font pro. On travaille en ligne et à distance avec des clients partout, en français, anglais, arabe et espagnol. Tu as un projet en tête ?"),
     (["qui est Ndine Komara", "qui est N-Dine Komara", "c'est qui Ndine Komara", "qui est le fondateur", "qui est le patron", "qui dirige Komara Agency", "c'est qui le boss", "parle moi de Ndine"],
-     "Ndine Komara 🇬🇳 est le fondateur de Komara Agency. Photographe et créateur digital basé à Conakry, il conçoit des visuels, des sites et des bots qui aident les entrepreneurs africains à vendre plus, même quand ils dorment 😴 Tu veux lui parler directement pour ton projet ?"),
+     "Ndine Komara 🇲🇦 est le fondateur de Komara Agency. Photographe et créateur digital basé à Casablanca, il conçoit des visuels, des sites et des bots qui aident les entrepreneurs africains à vendre plus, même quand ils dorment 😴 Tu veux lui parler directement pour ton projet ?"),
     # VARIANTES IDENTITÉ (Boss 06/10, screenshot) : « tu fais quoi »,
     # « que fait Aya », « que fait Komara Agency »... sont la MÊME question
     # posée à la 2e ou 3e personne — Aya répond pareil peu importe la
@@ -110,7 +110,7 @@ SEED_QR: list[tuple[list[str], str]] = [
     # FICHES SIGNALÉES PAR /evaluation (Boss 14/10) : 90% -> 100%.
     # Finissent sur OUI/NON : OUI -> on enchaîne RDV/devis, NON -> clôture douce.
     (["quel est le prix d'une affiche", "prix d'une affiche", "c'est combien une affiche", "combien coûte une affiche", "tarif affiche"],
-     "Une affiche pro chez Komara Agency 🇬🇳 c'est {AFFICHE}, livrée en 24 à 48h en HD, prête pour Facebook, WhatsApp et l'impression 🎨 Tu me dis juste ton activité et le message à afficher, on s'occupe du reste. On prépare la tienne ?".format(**PRICES)),
+     "Une affiche pro chez Komara Agency 🇲🇦 c'est {AFFICHE}, livrée en 24 à 48h en HD, prête pour Facebook, WhatsApp et l'impression 🎨 Tu me dis juste ton activité et le message à afficher, on s'occupe du reste. On prépare la tienne ?".format(**PRICES)),
     (["c'est quoi une automatisation", "qu'est-ce qu'une automatisation", "automatisation c'est quoi", "explique automatisation"],
      "Une automatisation ⚙️ c'est une tâche qui se fait toute seule pendant que tu dors : le client paie, il reçoit sa facture auto. Quelqu'un commente, le bot répond. Un lead arrive, il est enregistré et relancé 🤖 Toi tu gères ton business, la machine fait le reste. Je te montre un exemple concret pour ton activité ?"),
     # TUNNEL VENTE BOT (Boss 25/10) : accroche > qualification >
@@ -263,9 +263,9 @@ SEED_QR: list[tuple[list[str], str]] = [
     (["comment commander", "je veux créer un site web", "je souhaite créer un site web", "comment créer un site"],
      "Simple 👇\n1. Dis-moi ton projet\n2. Je te fais un devis\n3. 50% pour démarrer, 50% à la livraison\n4. Tu reçois tes fichiers HD + sources\nOn y va ?\n\n{CONTACT_LINE}".format(**FMT)),
     (["paiement", "comment payer", "je paie comment", "c'est quoi les moyens de paiement"],
-     "On prend 50% au démarrage et 50% à la livraison 💳 Orange Money, MTN, paiement mobile, virement. Tu es en Guinée ou ailleurs ?"),
+     "On prend 50% au démarrage et 50% à la livraison 💳 Orange Money, MTN, paiement mobile, virement. Tu es au Maroc ou ailleurs ?"),
     (["livrez vous à kindia"],
-     "Oui 🇬🇳 On livre partout en Guinée et on bosse en ligne avec le monde entier. La distance n'est plus un problème !"),
+     "Oui 🇲🇦 On travaille en ligne avec des clients partout au Maroc et à l'international. La distance n'est plus un problème !"),
     (["localisation"],
      "On est basés en Afrique de l'Ouest 🌍 mais on bosse 100% en ligne. Tu peux commander de n'importe où, on livre par WhatsApp/Telegram."),
     (["portfolio"],
@@ -294,7 +294,7 @@ SEED_QR: list[tuple[list[str], str]] = [
     (["parler à un humain"],
      "Pas de souci 🙋 {CONTACT_LINE}".format(**FMT)),
     (["au revoir"],
-     "À bientôt 👋 Reviens quand tu veux, je suis dispo 24h/24 🇬🇳 Que Dieu bénisse ton business ✨"),
+     "À bientôt 👋 Reviens quand tu veux, je suis dispo 24h/24 🇲🇦 Que Dieu bénisse ton business ✨"),
     # DÉFINITIONS MÉTIER (Boss 04/10) : concepts clés de l'agence.
 
     (["c'est quoi un bot"],
@@ -351,11 +351,11 @@ SEED_QR: list[tuple[list[str], str]] = [
 SEED_QR_ML: dict[str, list[tuple[list[str], str]]] = {
     "en": [
         (["how much does a website cost", "website cost", "website price", "how much for a website", "price of a website", "cost for a website", "what does a website cost", "how much is a website"],
-         f"Let me be straight with you 💰\n\nAt KOMARA AGENCY 🇬🇳 we don't sell fixed prices, we sell RESULTS.\n\n👉 It depends on what you need:\n1️⃣ BOT / AI AGENT: from {PRICES['BOT_WHATSAPP']} - it replaces 2 employees 24/7\n2️⃣ WEBSITE that sells: from {PRICES['SITE']}\n3️⃣ PREMIUM LOGO + Brand kit: from {PRICES['LOGO']}\n4🏵️ FULL PACK (Bot + Website + Logo) = DEAL 🚀\n\nIt's not an expense, it's a machine that pays you back. One client and it's already profitable.\n\nType 'QUOTE' now and get your free quote in 2 minutes with N-Dine on WhatsApp\nJust tell me: BOT, WEBSITE or LOGO ?"),
+         f"Let me be straight with you 💰\n\nAt KOMARA AGENCY 🇲🇦 we don't sell fixed prices, we sell RESULTS.\n\n👉 It depends on what you need:\n1️⃣ BOT / AI AGENT: from {PRICES['BOT_WHATSAPP']} - it replaces 2 employees 24/7\n2️⃣ WEBSITE that sells: from {PRICES['SITE']}\n3️⃣ PREMIUM LOGO + Brand kit: from {PRICES['LOGO']}\n4🏵️ FULL PACK (Bot + Website + Logo) = DEAL 🚀\n\nIt's not an expense, it's a machine that pays you back. One client and it's already profitable.\n\nType 'QUOTE' now and get your free quote in 2 minutes with N-Dine on WhatsApp\nJust tell me: BOT, WEBSITE or LOGO ?"),
         (["hello", "hi", "hey", "good morning", "good evening", "hello aya", "hi aya"],
          "Hey 👋 I'm Aya, from Komara Agency. Tell me what you want to launch and we'll take care of it together."),
         (["what services do you offer", "your services", "services", "what do you do", "what do you offer", "what are your services"],
-         "I'm Aya, from KOMARA AGENCY 🇬🇳 Here's what we do for you:\n\n🚀 1. AUTOMATION & AI AGENTS\n> I build your AI employee that answers, sells and handles support on WhatsApp & Telegram 24/7. You sleep, she sells.\n\n💻 2. WEB DESIGN THAT SELLS\n> No dead websites. We build sites that turn visitors into paying clients.\n\n🎨 3. PREMIUM DESIGN & LOGO\n> Logo, brand kit, visuals that make your brand stand out.\n\n🎬 4. AI VIDEO & CONTENT\n> Ads, Reels, pro videos generated with AI.\n\nIn short: we turn your business into an automatic sales machine.\n\nType:\n1🏵️ for BOT / AI AGENT\n2🏵️ for WEBSITE\n3🏵️ for LOGO / VISUAL\n4🏵️ for a full QUOTE"),
+         "I'm Aya, from KOMARA AGENCY 🇲🇦 Here's what we do for you:\n\n🚀 1. AUTOMATION & AI AGENTS\n> I build your AI employee that answers, sells and handles support on WhatsApp & Telegram 24/7. You sleep, she sells.\n\n💻 2. WEB DESIGN THAT SELLS\n> No dead websites. We build sites that turn visitors into paying clients.\n\n🎨 3. PREMIUM DESIGN & LOGO\n> Logo, brand kit, visuals that make your brand stand out.\n\n🎬 4. AI VIDEO & CONTENT\n> Ads, Reels, pro videos generated with AI.\n\nIn short: we turn your business into an automatic sales machine.\n\nType:\n1🏵️ for BOT / AI AGENT\n2🏵️ for WEBSITE\n3🏵️ for LOGO / VISUAL\n4🏵️ for a full QUOTE"),
     ],
     "es": [
         (["cuanto cuesta un logo", "precio logo", "precio de un logo", "cuanto vale un logo",
@@ -365,15 +365,15 @@ SEED_QR_ML: dict[str, list[tuple[list[str], str]]] = {
          f"Pago : 50% al empezar, 50% a la entrega. ¿Qué necesitas exactamente ?"),
 
         (["cuanto cuesta un sitio web", "precio sitio web", "precio de un sitio web", "cuanto cuesta una pagina web", "precio pagina web"],
-         f"Te lo digo claro 💰\n\nEn KOMARA AGENCY 🇬🇳 no vendemos precios fijos, vendemos RESULTADOS.\n\n👉 Depende de lo que necesitas:\n1️⃣ BOT / AGENTE IA: desde {PRICES['BOT_WHATSAPP']} - reemplaza 2 empleados 24/7\n2️⃣ SITIO WEB que vende: desde {PRICES['SITE']}\n3️⃣ LOGO PREMIUM + identidad: desde {PRICES['LOGO']}\n4🏵️ PACK COMPLETO (Bot + Sitio + Logo) = OFERTA 🚀\n\nNo es un gasto, es una máquina que te lo devuelve. Un solo cliente y ya está pagado.\n\nEscribe 'PRESUPUESTO' ahora y recibe tu presupuesto gratis en 2 minutos con N-Dine en WhatsApp\nDime solo: BOT, SITIO o LOGO ?"),
+         f"Te lo digo claro 💰\n\nEn KOMARA AGENCY 🇲🇦 no vendemos precios fijos, vendemos RESULTADOS.\n\n👉 Depende de lo que necesitas:\n1️⃣ BOT / AGENTE IA: desde {PRICES['BOT_WHATSAPP']} - reemplaza 2 empleados 24/7\n2️⃣ SITIO WEB que vende: desde {PRICES['SITE']}\n3️⃣ LOGO PREMIUM + identidad: desde {PRICES['LOGO']}\n4🏵️ PACK COMPLETO (Bot + Sitio + Logo) = OFERTA 🚀\n\nNo es un gasto, es una máquina que te lo devuelve. Un solo cliente y ya está pagado.\n\nEscribe 'PRESUPUESTO' ahora y recibe tu presupuesto gratis en 2 minutos con N-Dine en WhatsApp\nDime solo: BOT, SITIO o LOGO ?"),
         (["que servicios ofrecen", "sus servicios", "servicios", "que hacen", "que ofrecen", "cuales son sus servicios"],
-         "Soy Aya, de KOMARA AGENCY 🇬🇳 Esto es lo que hacemos por ti:\n\n🚀 1. AUTOMATIZACIÓN Y AGENTES IA\n> Creo tu empleada IA que responde, vende y atiende en WhatsApp y Telegram 24/7. Tú duermes, ella vende.\n\n💻 2. DISEÑO WEB QUE VENDE\n> Nada de sitios muertos. Creamos sitios que convierten visitantes en clientes.\n\n🎨 3. DISEÑO Y LOGO PREMIUM\n> Logo, identidad y visuales que imponen tu marca.\n\n🎬 4. VIDEO Y CONTENIDO CON IA\n> Anuncios, Reels y vídeos profesionales generados con IA.\n\nEn resumen: convertimos tu negocio en una máquina de ventas automática.\n\nEscribe:\n1🏵️ para BOT / AGENTE IA\n2🏵️ para SITIO WEB\n3🏵️ para LOGO / VISUAL\n4🏵️ para un PRESUPUESTO completo"),
+         "Soy Aya, de KOMARA AGENCY 🇲🇦 Esto es lo que hacemos por ti:\n\n🚀 1. AUTOMATIZACIÓN Y AGENTES IA\n> Creo tu empleada IA que responde, vende y atiende en WhatsApp y Telegram 24/7. Tú duermes, ella vende.\n\n💻 2. DISEÑO WEB QUE VENDE\n> Nada de sitios muertos. Creamos sitios que convierten visitantes en clientes.\n\n🎨 3. DISEÑO Y LOGO PREMIUM\n> Logo, identidad y visuales que imponen tu marca.\n\n🎬 4. VIDEO Y CONTENIDO CON IA\n> Anuncios, Reels y vídeos profesionales generados con IA.\n\nEn resumen: convertimos tu negocio en una máquina de ventas automática.\n\nEscribe:\n1🏵️ para BOT / AGENTE IA\n2🏵️ para SITIO WEB\n3🏵️ para LOGO / VISUAL\n4🏵️ para un PRESUPUESTO completo"),
     ],
     "ar": [
         (["كم سعر الموقع", "بكم الموقع", "سعر الموقع", "كم يكلف الموقع", "سعر موقع",
           "بكم الشعار", "سعر الشعار", "كم سعر الشعار", "سعر اللوغو",
           "بكم البوت", "سعر البوت", "كم سعر البوت", "الأسعار", "السعر", "بكم"],
-         f"أقولها لك بصراحة 💰\n\nفي وكالة كومارا 🇬🇳 لا نبيع أسعاراً ثابتة، نبيع نتائج.\n\n"
+         f"أقولها لك بصراحة 💰\n\nفي وكالة كومارا 🇲🇦 لا نبيع أسعاراً ثابتة، نبيع نتائج.\n\n"
          f"👉 يعتمد على ما تحتاجه :\n"
          f"1️⃣ بوت / وكيل ذكي : من {PRICES['BOT_WHATSAPP']} — يعمل بدل موظفين 24/7\n"
          f"2️⃣ موقع إلكتروني يبيع : من {PRICES['SITE']}\n"
@@ -386,9 +386,9 @@ SEED_QR_ML: dict[str, list[tuple[list[str], str]]] = {
         # aucune fiche greeting AR -> « QUESTION NON RÉPONDU ». Un salut
         # ne doit JAMAIS être une question sans réponse.
         (["salam", "salam boss", "salam bro", "salam aleykoum", "السلام عليكم", "سلام", "مرحبا", "أهلا"],
-         "وعليكم السلام 👋 أنا آيا، من وكالة كومارا 🇬🇳 بوتات تبيع، مواقع، شعارات ولوحات — أعمل لأجلك 24/7 حتى وأنت نائم 😴 قل 'الأسعار' لرؤية كل شيء 👇"),
+         "وعليكم السلام 👋 أنا آيا، من وكالة كومارا 🇲🇦 بوتات تبيع، مواقع، شعارات ولوحات — أعمل لأجلك 24/7 حتى وأنت نائم 😴 قل 'الأسعار' لرؤية كل شيء 👇"),
         (["ما هي خدماتكم", "خدماتكم", "الخدمات", "ماذا تقدمون", "ماذا تفعلون"],
-         "أنا آيا، من وكالة كومارا 🇬🇳 هذا ما نقدمه لك :\n\n🚀 1. الأتمتة ووكلاء الذكاء الاصطناعي\n> أنشئ لك موظفة ذكية تردّ وتبيع وتخدم العملاء على واتساب وتيليجرام 24/7. أنت نائم، وهي تبيع.\n\n💻 2. تصميم مواقع تبيع\n> لا مواقع ميتة. نصنع مواقع تحوّل الزوار إلى عملاء يدفعون.\n\n🎨 3. تصميم وشعارات مميزة\n> شعار وهوية ومرئيات تفرض علامتك التجارية.\n\n🎬 4. فيديو ومحتوى بالذكاء الاصطناعي\n> إعلانات ومقاطع احترافية بالذكاء الاصطناعي.\n\nباختصار: نحوّل مشروعك إلى آلة مبيعات أوتوماتيكية.\n\nاكتب:\n1🏵️ للبوت / الوكيل الذكي\n2🏵️ للموقع\n3🏵️ للشعار / المرئيات\n4🏵️ لطلب عرض سعر كامل\n\n{CONTACT_LINE_AR}".format(**FMT)),
+         "أنا آيا، من وكالة كومارا 🇲🇦 هذا ما نقدمه لك :\n\n🚀 1. الأتمتة ووكلاء الذكاء الاصطناعي\n> أنشئ لك موظفة ذكية تردّ وتبيع وتخدم العملاء على واتساب وتيليجرام 24/7. أنت نائم، وهي تبيع.\n\n💻 2. تصميم مواقع تبيع\n> لا مواقع ميتة. نصنع مواقع تحوّل الزوار إلى عملاء يدفعون.\n\n🎨 3. تصميم وشعارات مميزة\n> شعار وهوية ومرئيات تفرض علامتك التجارية.\n\n🎬 4. فيديو ومحتوى بالذكاء الاصطناعي\n> إعلانات ومقاطع احترافية بالذكاء الاصطناعي.\n\nباختصار: نحوّل مشروعك إلى آلة مبيعات أوتوماتيكية.\n\nاكتب:\n1🏵️ للبوت / الوكيل الذكي\n2🏵️ للموقع\n3🏵️ للشعار / المرئيات\n4🏵️ لطلب عرض سعر كامل\n\n{CONTACT_LINE_AR}".format(**FMT)),
     ],
 }
 
@@ -432,3 +432,18 @@ SEED_QR += [
 ]
 
 
+
+
+# ── Travail en ligne et a distance (localisation officielle : Casablanca) ────
+SEED_QR += [
+    (
+        ["vous livrez ou", "vous livrez en guinee", "vous livrez en guinée", "vous travaillez a distance",
+         "vous travaillez à distance", "vous travaillez en ligne", "c'est possible a distance",
+         "c'est possible à distance", "je suis a l'etranger", "je suis à l'étranger",
+         "vous travaillez avec l'etranger", "on peut travailler a distance", "on peut travailler à distance",
+         "vous etes disponibles a distance", "vous êtes disponibles à distance", "travail a distance"],
+        "Oui 😊 On est basés à Casablanca et on travaille en ligne, à distance, donc où que tu sois "
+        "c'est possible : tout se passe par WhatsApp, e-mail et visioconférence. "
+        "Tu es basé où, toi ?",
+    ),
+]

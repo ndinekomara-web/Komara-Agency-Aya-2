@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 OUVERTURE = env_int("OPEN_HOUR", 8)
 FERMETURE = env_int("CLOSE_HOUR", 23)
-TZ = os.getenv("APP_TZ", "Africa/Conakry")
+TZ = os.getenv("APP_TZ", "Africa/Casablanca")
 
 
 def _tz() -> ZoneInfo:

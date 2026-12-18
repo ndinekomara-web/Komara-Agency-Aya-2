@@ -1,6 +1,7 @@
 """Prise de rendez-vous réelle : créneaux réels, confirmation, rappel.
 
-Fuseau par défaut : Africa/Conakry (UTC+0). Modifiable via RDV_TZ_OFFSET.
+Fuseau par défaut : Africa/Casablanca (heure marocaine, UTC+1 hors Ramadan).
+Surchargeable par APP_TZ, ou par RDV_TZ_OFFSET si un decalage fixe est voulu.
 """
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ import datetime as dt
 import os
 import re
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import chat_store
 import extras
@@ -17,15 +19,23 @@ HEURES = (8, 13, 18, 22)  # 4 créneaux, 08h à 23h
 JOURS = 10
 
 
-def _offset() -> int:
+def _offset() -> int | None:
+    """Decalage fixe, seulement si RDV_TZ_OFFSET est defini."""
+    valeur = os.getenv("RDV_TZ_OFFSET", "").strip()
+    if not valeur:
+        return None
     try:
-        return int(os.getenv("RDV_TZ_OFFSET", "0"))
+        return int(valeur)
     except ValueError:
-        return 0
+        return None
 
 
-def _tz() -> dt.timezone:
-    return dt.timezone(dt.timedelta(hours=_offset()))
+def _tz():
+    """Heure marocaine par defaut : elle suit le Ramadan, un decalage fixe non."""
+    decalage = _offset()
+    if decalage is not None:
+        return dt.timezone(dt.timedelta(hours=decalage))
+    return ZoneInfo(os.getenv("APP_TZ", "Africa/Casablanca"))
 
 
 def _pris() -> set[str]:

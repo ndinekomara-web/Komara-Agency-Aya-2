@@ -1,4 +1,4 @@
-# Nos Services — Komara Agency 🇬🇳
+# Nos Services — Komara Agency 🇲🇦
 
 ## Bots WhatsApp et Telegram
 On crée des bots qui vendent à ta place, même quand tu dors. Ils répondent à tes clients 24h/24, prennent les commandes, qualifient les prospects et relancent ceux qui hésitent. Trois niveaux selon ton besoin : un bot Telegram scripté, un bot WhatsApp vendeur, ou un agent IA Premium avec mémoire.
