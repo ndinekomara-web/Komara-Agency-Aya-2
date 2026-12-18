@@ -1,4 +1,4 @@
-# Pricing — Komara Agency 🇲🇦
+# Pricing — Komara Agency 🇬🇳
 
 All prices are in euros. Express 24h delivery: +30%.
 

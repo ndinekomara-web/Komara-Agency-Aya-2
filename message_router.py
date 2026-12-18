@@ -78,13 +78,15 @@ _RX_AGENCE_SITE = re.compile(
 
 _AGENCE_REPONSES = {
     "adresse": {
-        "fr": "Komara Agency est basée à Casablanca, au Maroc 🇲🇦 et on travaille à distance "
-              "avec des clients partout. Tu veux voir nos réalisations, ou parler directement "
-              "à Ndine sur WhatsApp ?",
-        "en": "Komara Agency is based in Casablanca, Morocco 🇲🇦 and we work remotely with "
-              "clients everywhere. Want to see our work, or talk to Ndine directly on WhatsApp ?",
-        "ar": "مقر كومارا إيجنسي في الدار البيضاء بالمغرب 🇲🇦 ونعمل عن بعد مع عملاء في كل مكان. "
-              "هل تريد رؤية أعمالنا أو التحدث مباشرة مع ندين على واتساب؟",
+        "fr": "Komara Agency est une agence digitale guinéenne 🇬🇳 Ndine, le fondateur, est "
+              "actuellement au Maroc, et on travaille en ligne et à distance avec des clients "
+              "partout. Tu veux voir nos réalisations, ou parler directement à Ndine sur WhatsApp ?",
+        "en": "Komara Agency is a Guinean digital agency 🇬🇳 Ndine, the founder, is currently "
+              "in Morocco, and we work online and remotely with clients everywhere. "
+              "Want to see our work, or talk to Ndine directly on WhatsApp ?",
+        "ar": "كومارا إيجنسي وكالة رقمية غينية 🇬🇳 المؤسس ندين موجود حاليا في المغرب، ونعمل "
+              "عبر الإنترنت وعن بعد مع عملاء في كل مكان. هل تريد رؤية أعمالنا أو التحدث "
+              "مباشرة مع ندين على واتساب؟",
     },
     "site": {
         "fr": "Notre site : https://komaraagency.github.io/komara-agency-site/ "

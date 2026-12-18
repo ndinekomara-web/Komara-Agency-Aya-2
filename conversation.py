@@ -154,7 +154,7 @@ def has_question(text: str) -> bool:
 
 
 def ends_with_question(text: str) -> bool:
-    tail = re.sub(r"[\s👇🔥🙏😊😉🚀✨💪🇲🇦\)\(]+$", "", text.strip())
+    tail = re.sub(r"[\s👇🔥🙏😊😉🚀✨💪🇬🇳\)\(]+$", "", text.strip())
     return tail.endswith("?") or bool(re.search(r"\?\s*\((oui|non)[^)]*\)$", tail, re.IGNORECASE))
 
 
@@ -262,7 +262,7 @@ def reply_returning_greeting(profile: dict[str, Any]) -> str | None:
     if profile.get("turns", 0) <= 1:
         # Toute première salutation (même « Cc ») : un vrai accueil, pas un « j'ai pas saisi ».
         return (
-            "Bonjour et bienvenue chez Komara Agency 🇲🇦 On crée des bots qui vendent, des sites "
+            "Bonjour et bienvenue chez Komara Agency 🇬🇳 On crée des bots qui vendent, des sites "
             "et des visuels qui marquent. Tu veux voir nos services ? Dis-moi 'services' 👇"
         )
     name = profile.get("name", "")
