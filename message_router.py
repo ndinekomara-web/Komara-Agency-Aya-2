@@ -76,11 +76,53 @@ _RX_AGENCE_SITE = re.compile(
     re.IGNORECASE,
 )
 
+# Le client repose la meme question : on repond autrement, sans rien inventer.
+_ENTETES_RELANCE = (
+    "Je te le redis simplement 😊 ",
+    "Pour être clair : ",
+    "En résumé : ",
+    "Je reprends : ",
+    "Sans jargon : ",
+)
+
+
+def _reformuler_si_repetition(message: str, profile: dict) -> str:
+    """Meme reponse que la precedente : on la reformule au lieu de la recopier.
+
+    On ne touche qu'aux mots d'accroche et on garde la phrase porteuse de faits :
+    aucun prix, aucun delai, aucun service n'est invente.
+    """
+    if not message:
+        return message
+    actuelle = message.strip()
+    # On compare a toutes les reponses deja envoyees dans ce fil, pas seulement
+    # la derniere : sinon la 3e repetition identique repartait telle quelle.
+    vues = list(profile.get("reponses_vues") or [])
+    if not vues and profile.get("derniere_reponse"):
+        vues = [profile["derniere_reponse"]]
+    deja = any(actuelle[:150] == str(v).strip()[:150] for v in vues)
+    if not deja:
+        vues.append(actuelle)
+        profile["reponses_vues"] = vues[-6:]
+        return message
+    n = int(profile.get("relances_repetition", 0) or 0)
+    profile["relances_repetition"] = n + 1
+    entete = _ENTETES_RELANCE[n % len(_ENTETES_RELANCE)]
+    phrases = [p.strip() for p in re.split(r"(?<=[.!?])\s+", actuelle) if p.strip()]
+    if not phrases:
+        return message
+    coeur = phrases[0]
+    question = phrases[-1] if len(phrases) > 1 and phrases[-1].endswith("?") else ""
+    texte = f"{entete}{coeur}"
+    if question and question != coeur:
+        texte = f"{texte} {question}"
+    return texte
+
+
 _AGENCE_REPONSES = {
     "adresse": {
-        "fr": "Komara Agency est une agence digitale guinéenne 🇬🇳 Ndine, le fondateur, est "
-              "actuellement au Maroc, et on travaille en ligne et à distance avec des clients "
-              "partout. Tu veux voir nos réalisations, ou parler directement à Ndine sur WhatsApp ?",
+        "fr": "Nous travaillons à distance 😊 Komara Agency 🇬🇳 est une agence digitale guinéenne : "
+              "tout se fait en ligne, où que tu sois. Tu as un projet en tête ?",
         "en": "Komara Agency is a Guinean digital agency 🇬🇳 Ndine, the founder, is currently "
               "in Morocco, and we work online and remotely with clients everywhere. "
               "Want to see our work, or talk to Ndine directly on WhatsApp ?",
@@ -198,6 +240,7 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
 
     def reply(message: str) -> bool:
         """Envoie la réponse et enregistre la mémoire (une seule fois par tour)."""
+        message = _reformuler_si_repetition(message, profile)
         if welcome_back and not message.startswith("Content de te revoir"):
             message = welcome_back + message
         # Aya ne se présente jamais comme une IA ou un robot.

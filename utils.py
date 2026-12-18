@@ -123,12 +123,19 @@ def _langdetect(text: str) -> str | None:
     return {"fa": "ar", "it": "fr", "pt": "fr", "de": "fr"}.get(langue)
 
 
+_ARABE_RX = re.compile(r"[\u0600-\u06FF]")
+
+
 def detect_language_simple(text: str) -> str:
     """Détection de langue : marqueurs forts par langue, puis langdetect.
 
     L'ordre compte : l'espagnol partage « de », « un », « la » avec le français,
     donc les mots-outils français ne doivent jamais trancher avant langdetect.
     """
+    # L'alphabet arabe est sans ambiguite : on le detecte avant tout le reste.
+    if _ARABE_RX.search(text or ""):
+        return "ar"
+
     low = f" {(text or '').casefold().strip()} "
     words = [w for w in low.split() if w]
 

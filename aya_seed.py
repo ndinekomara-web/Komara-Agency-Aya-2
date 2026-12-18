@@ -89,7 +89,7 @@ SEED_QR: list[tuple[list[str], str]] = [
      "les devis et je suis les commandes pour lui. Si tu préfères lui parler en direct, dis-le-moi "
      "et je te le passe tout de suite. Tu veux lancer quoi ?"),
     (["qui es-tu", "qui es tu", "qui est tu", "qui êtes vous", "tu es qui"],
-     "Je suis Aya, l'assistante qui travaille pour Komara Agency 🇬🇳 Je réponds aux clients, je prépare les devis et je suis les commandes pour Ndine, 24h/24, en français, arabe, anglais et espagnol."),
+     "Je suis Aya, ton assistante préférée chez Komara Agency 🇬🇳 Je réponds aux clients, je prépare les devis et je suis les commandes pour Ndine, 24h/24, en français, arabe, anglais et espagnol."),
     # IDENTITÉ AGENCE / FONDATEUR (Boss 14/10, screenshots : « Qui est
     # Komara Agency », « C'est quoi Komara Agency », « Qui est Ndine Komara »
     # recevaient le slogan des services au lieu d'une vraie présentation).
@@ -98,7 +98,7 @@ SEED_QR: list[tuple[list[str], str]] = [
     (["qui est Komara Agency", "c'est quoi Komara Agency", "Komara Agency c'est quoi", "qui est komara", "c'est quoi komara", "présente Komara Agency", "parle moi de Komara Agency", "Komara Agency c'est qui"],
      "Komara Agency 🇬🇳 est une agence digitale spécialisée dans la création digitale sous toutes ses formes 🌍 Bots WhatsApp et Telegram, sites web, logos, affiches et visuels qui font pro. On travaille en ligne et à distance avec des clients partout, en français, anglais, arabe et espagnol. Tu as un projet en tête ?"),
     (["qui est Ndine Komara", "qui est N-Dine Komara", "c'est qui Ndine Komara", "qui est le fondateur", "qui est le patron", "qui dirige Komara Agency", "c'est qui le boss", "parle moi de Ndine"],
-     "Ndine Komara 🇬🇳 est le fondateur de Komara Agency. Guinéen, actuellement au Maroc, il est photographe et créateur digital : il conçoit des visuels, des sites et des bots qui aident les entrepreneurs à vendre plus, même quand ils dorment 😴 Tu veux lui parler directement pour ton projet ?"),
+     "Ndine Komara 🇬🇳 est un créateur digital guinéen, basé au Maroc. Il est le fondateur de Komara Agency : il conçoit des visuels, des sites et des bots qui aident les entrepreneurs à vendre plus, même quand ils dorment 😴 Tu veux lui parler directement pour ton projet ?"),
     # VARIANTES IDENTITÉ (Boss 06/10, screenshot) : « tu fais quoi »,
     # « que fait Aya », « que fait Komara Agency »... sont la MÊME question
     # posée à la 2e ou 3e personne — Aya répond pareil peu importe la
@@ -402,9 +402,8 @@ SEED_QR += [
         ["vous êtes basés où", "vous etes bases ou", "où êtes-vous", "ou etes vous",
          "vous êtes où", "ou vous etes", "c'est quoi votre adresse", "votre adresse",
          "vous êtes de où", "vous travaillez depuis où", "vous êtes au maroc"],
-        "Komara Agency est une agence digitale guinéenne 🇬🇳 Ndine, le fondateur, est actuellement "
-        "au Maroc, et on travaille en ligne et à distance avec des clients partout. "
-        "Tu veux voir nos réalisations, ou parler directement à Ndine sur WhatsApp ?",
+        "Nous travaillons à distance 😊 Komara Agency 🇬🇳 est une agence digitale guinéenne : "
+        "tout se fait en ligne, où que tu sois. Tu as un projet en tête ?",
     ),
     (
         ["quel est votre site web", "votre site web", "vous avez un site",
@@ -450,3 +449,18 @@ SEED_QR += [
         "Tu es basé où, toi ?",
     ),
 ]
+
+
+# ── Darija marocaine : les questions de prix et de site les plus courantes ──
+SEED_QR_ML.setdefault("ar", []).extend([
+    (
+        ["بشحال", "بشحال الثمن", "شحال الثمن", "الثمن", "بشحال الشعار", "بشحال الموقع", "شحال"],
+        "الأسعار واضحة: الشعار 50 يورو في 24 ساعة، الموقع التعريفي 250 يورو في 7 أيام، "
+        "بوت واتساب 100 يورو، والوكيل الذكي 150 يورو. شنو بغيتي تبدا بيه؟",
+    ),
+    (
+        ["واش عندكم موقع", "عندكم موقع", "الموقع", "واش كاين شي موقع", "موقعكم"],
+        "أكيد 😊 موقعنا: https://komaraagency.github.io/komara-agency-site/ "
+        "تلقى فيه الخدمات والأسعار واستمارة طلب عرض السعر. بغيتي رقم واتساب ندين؟",
+    ),
+])

@@ -34,13 +34,13 @@ def test_agence_specialisee_creation_digitale():
 
 def test_ndine_guineen_actuellement_au_maroc():
     reponse = _fiche("qui est Ndine Komara")
-    assert "Guinéen" in reponse
-    assert "actuellement au Maroc" in reponse
+    assert "guinéen" in reponse
+    assert "basé au Maroc" in reponse
 
 
 def test_aya_est_l_assistante_de_l_agence():
     reponse = _fiche("qui es-tu")
-    assert "assistante qui travaille pour Komara Agency" in reponse
+    assert "assistante" in reponse and "Komara Agency" in reponse
 
 
 def test_l_agence_n_est_pas_situee_a_casablanca():

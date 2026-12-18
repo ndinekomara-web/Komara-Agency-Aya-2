@@ -48,7 +48,7 @@ def test_remerciement_avec_une_vraie_question_n_est_pas_un_adieu():
 def test_adresse_de_l_agence():
     for phrase in ("Vous êtes basés où ?", "C'est quoi votre adresse ?"):
         rep = _repond(phrase, f"adresse-{phrase}")
-        assert "guinéenne" in rep and "Maroc" in rep, (phrase, rep)
+        assert "distance" in rep, (phrase, rep)
         assert "inventer" not in rep.lower()
 
 
@@ -107,7 +107,7 @@ def test_question_sur_l_agence_pendant_un_projet():
     sid = "agence-en-cours"
     _repond("Je veux un bot WhatsApp pour ma boutique", sid)
     rep = _repond("Vous êtes basés où ?", sid)
-    assert "guinéenne" in rep and "Maroc" in rep, rep
+    assert "distance" in rep, rep
     rep2 = _repond("Quel est votre site web ?", sid)
     assert "komaraagency.github.io" in rep2, rep2
 
