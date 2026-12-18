@@ -441,7 +441,10 @@ SEED_QR += [
          "vous travaillez à distance", "vous travaillez en ligne", "c'est possible a distance",
          "c'est possible à distance", "je suis a l'etranger", "je suis à l'étranger",
          "vous travaillez avec l'etranger", "on peut travailler a distance", "on peut travailler à distance",
-         "vous etes disponibles a distance", "vous êtes disponibles à distance", "travail a distance"],
+         "vous etes disponibles a distance", "vous êtes disponibles à distance", "travail a distance",
+         "je suis en guinee", "je suis en guinée", "je suis au maroc", "je suis a casablanca",
+         "je suis à casablanca", "je suis hors du maroc", "je suis en afrique", "je suis a l etranger",
+         "moi je suis en guinee", "et si je suis en guinee"],
         "Oui 😊 On est basés à Casablanca et on travaille en ligne, à distance, donc où que tu sois "
         "c'est possible : tout se passe par WhatsApp, e-mail et visioconférence. "
         "Tu es basé où, toi ?",
