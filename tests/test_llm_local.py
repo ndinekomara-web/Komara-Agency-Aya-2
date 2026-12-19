@@ -173,11 +173,17 @@ def test_une_reponse_sur_nos_services_passe(faux_modele):
 def test_api_externe_prend_le_dessus_sur_ollama(faux_modele, monkeypatch):
     monkeypatch.setenv("LLM_EXTERNE_KEY", "cle-de-test")
     monkeypatch.setenv("LLM_EXTERNE_URL", f"http://127.0.0.1:{faux_modele.server_port}/v1")
-    monkeypatch.setenv("LLM_EXTERNE_MODEL", "nvidia/nemotron-3-ultra")
+    monkeypatch.setenv("LLM_EXTERNE_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
     assert llm_local.fournisseur() == "externe"
     assert llm_local.demander("Vous faites de la formation en bureautique ?", "fr", {}) is not None
     assert _FauxModele.derniers_chemins[-1] == "/v1/chat/completions"
-    assert _FauxModele.derniere_requete["model"] == "nvidia/nemotron-3-ultra"
+    assert _FauxModele.derniere_requete["model"] == "nvidia/nemotron-3-ultra-550b-a55b"
+
+
+def test_identifiant_invalide_revient_au_defaut(monkeypatch):
+    """Railway peut garder l'ancien identifiant, qui renvoie 404."""
+    monkeypatch.setenv("LLM_EXTERNE_MODEL", "nvidia/nemotron-3-ultra")
+    assert llm_local._modele_externe() == "nvidia/nemotron-3-ultra-550b-a55b"
 
 
 def test_api_externe_ne_montre_jamais_la_cle(faux_modele, monkeypatch):
