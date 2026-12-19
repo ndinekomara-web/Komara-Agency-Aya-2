@@ -304,6 +304,7 @@ def health(request: Request) -> dict:
         "llm": {
             "configure": llm_local.disponible(),
             "fournisseur": llm_local.fournisseur(),
+            "modele": llm_local.etat().get("modele", ""),
             "derniere_erreur": llm_local.etat().get("derniere_erreur", ""),
         },
     }
