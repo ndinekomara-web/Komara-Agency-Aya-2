@@ -1520,17 +1520,29 @@ _ABANDON = {
 }
 
 
+_ABANDON_RX = re.compile(r"^(oublie|oublies|oublier|laisse tomber|abandonne)\b", re.I)
+
+
 def is_abandon(text: str) -> bool:
-    """Le client renonce à ce qu'il venait de demander (« oublie », « laisse tomber »)."""
+    """Le client renonce à ce qu'il venait de demander (« oublie », « laisse tomber »).
+
+    On accepte aussi le sujet qui suit : « oublie le bot », « oublie ça ».
+    """
     norm = _norm(text).strip(" .!?")
-    return norm in _ABANDON
+    if norm in _ABANDON:
+        return True
+    return len(norm.split()) <= 6 and bool(_ABANDON_RX.match(norm))
 
 
 def reply_abandon(profile: dict[str, Any]) -> str:
     """On lâche le sujet sans insister, on laisse la porte ouverte, on ne relance pas le prix."""
+    sujet = _sujet_en_cours(profile)
     for cle in ("last_question", "open_question"):
         profile[cle] = ""
-    sujet = _sujet_en_cours(profile)
+    # Le sujet abandonne ne doit pas revenir au message suivant : sinon « d'accord »
+    # relance le devis du bot que le client vient d'ecarter.
+    for cle in ("service", "usage", "last_topic"):
+        profile.pop(cle, None)
     if sujet:
         return (
             f"Pas de souci, on laisse {sujet} de côté 😊 Si tu changes d'avis, "

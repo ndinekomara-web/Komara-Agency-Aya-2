@@ -299,6 +299,13 @@ def health(request: Request) -> dict:
         "status": "ok",
         "app": APP_NAME,
         "version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:7],
+        # Visible sans etre admin : permet de savoir si les messages non compris
+        # partent vraiment a l'API externe. Aucun secret n'est expose.
+        "llm": {
+            "configure": llm_local.disponible(),
+            "fournisseur": llm_local.fournisseur(),
+            "derniere_erreur": llm_local.etat().get("derniere_erreur", ""),
+        },
     }
     if has_admin_token(request) or is_admin(request):
         etat.update(
