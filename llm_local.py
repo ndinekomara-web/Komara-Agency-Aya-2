@@ -95,7 +95,12 @@ def _modele_externe() -> str:
     nvidia/nemotron-3.5-lightning-30b-a3b.
     """
     defaut = "nvidia/nemotron-3-ultra-550b-a55b"
-    return os.getenv("LLM_EXTERNE_MODEL", defaut).strip() or defaut
+    choisi = os.getenv("LLM_EXTERNE_MODEL", defaut).strip() or defaut
+    # Une variable Railway peut garder l'ancien identifiant, qui n'existe pas au
+    # catalogue : l'API repondait 404 et Aya retombait sur ses fiches en silence.
+    if choisi.casefold() in {"nvidia/nemotron-3-ultra", "nemotron-3-ultra"}:
+        return defaut
+    return choisi
 
 
 def _delai_externe() -> float:
