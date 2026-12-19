@@ -259,13 +259,21 @@ def _poster(chemin: str, charge: dict[str, Any], base: str | None = None,
 
 def _appeler_externe(question: str, lang: str, profile: dict[str, Any] | None) -> str:
     """API distante compatible OpenAI : mêmes règles, même contrôle de sortie."""
-    charge = _poster("/chat/completions", {
+    base = {
         "model": _modele_externe(),
         "messages": _messages(question, lang, profile),
-        "temperature": 0.4,
-        "max_tokens": 220,
         "stream": False,
-    }, base=_url_externe(), cle=_cle_externe(), delai=_delai_externe())
+    }
+    try:
+        charge = _poster("/chat/completions", {**base, "temperature": 0.4, "max_tokens": 220},
+                         base=_url_externe(), cle=_cle_externe(), delai=_delai_externe())
+    except urllib.error.HTTPError as exc:
+        if exc.code != 400:
+            raise
+        # Certains modeles refusent temperature / max_tokens : on retente au strict
+        # minimum plutot que de laisser Aya sans reponse.
+        charge = _poster("/chat/completions", base,
+                         base=_url_externe(), cle=_cle_externe(), delai=_delai_externe())
     return (((charge.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
 
 
@@ -329,7 +337,13 @@ def demander(question: str, lang: str = "fr", profile: dict[str, Any] | None = N
         _derniere_erreur = "réponse hors règles"
         return None
     except urllib.error.HTTPError as exc:
-        _derniere_erreur = f"HTTP {exc.code}"
+        # On garde un extrait du corps : c'est lui qui dit quel champ est refuse.
+        detail = ""
+        try:
+            detail = (exc.read() or b"").decode("utf-8", "replace").strip()[:200]
+        except Exception:
+            detail = ""
+        _derniere_erreur = f"HTTP {exc.code}" + (f" {detail}" if detail else "")
         return None
     except Exception as exc:  # tunnel fermé, clé refusée, JSON cassé : Aya continue
         _derniere_erreur = type(exc).__name__
