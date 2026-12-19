@@ -109,6 +109,10 @@ _STOPWORDS = {
     "quel", "quelle", "quels", "quelles", "sont", "vos", "votre", "veux",
     "voudrais", "proposez", "propose", "avez", "avoir", "faites", "faire",
     "puis", "peux", "peut", "svp", "merci", "bonjour", "salut",
+    # « comment » captait « Comment payer » pour toute question commencant par
+    # « Comment... » : « Comment gerer mon business » recevait la fiche paiement.
+    "comment", "pourquoi", "quand", "gérer", "gerer", "conseil",
+    "conseils", "aider", "aidez", "besoin", "savoir",
 }
 
 

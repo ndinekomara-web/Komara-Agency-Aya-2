@@ -1236,7 +1236,7 @@ def wellbeing_reply(text: str, profile: dict, lang: str = "fr") -> str | None:
     if service:
         label = _service_label(service)
         return (
-            f"Ça va bien{who}, merci 😊 Content que tu repasses.\n\n"
+            f"Ça va bien{who}, merci 😊 Ravi de t'aider.\n\n"
             f"On avance sur ton projet {label} ? Dis-moi où tu en es."
         )
     return f"Ça va très bien{who}, merci 😊 Et toi ? Dis-moi ce que tu veux lancer, je m'occupe du reste."
