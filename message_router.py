@@ -5,6 +5,7 @@ Chaîne de responsabilité pour traiter les messages dans le bon ordre.
 import os
 import re
 import appointments
+import aya_seed
 import brain_local
 import files_kind
 import images_ia
@@ -263,6 +264,14 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
         client_memory.save(str(chat_id), profile)
         bot_send_func(chat_id, message)
         return True
+
+    # 2c. Darija en lettres latines : meme alphabet que le client, avant toute autre
+    #     regle (sinon une fiche arabe ou « je n'ai pas compris » en lettres arabes).
+    if utils.est_darija_latine(text):
+        bas = text.casefold()
+        for questions, reponse in aya_seed.SEED_QR_DARIJA_LATINE:
+            if any(q in bas for q in questions):
+                return reply(reponse)
 
     # 2c. Salutation ou « comment tu vas » : on répond humainement.
     small_talk = conversation.wellbeing_reply(text, profile, lang)

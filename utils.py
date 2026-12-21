@@ -134,6 +134,22 @@ _DARIJA_RX = re.compile(
 )
 
 
+_SALUT_LATIN_RX = re.compile(
+    r"^\s*(?:salam(?:\s+(?:aya|alaykoum|alikoum|3alaykom))?|salamo|assalam|sbah\s+l?khir|"
+    r"msa\s+l?khir|sbah\s+lkhir)\s*[!.?]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def est_darija_latine(text: str) -> bool:
+    """Darija ecrite en lettres latines : la reponse doit rester en lettres latines.
+
+    Un « salam » seul est ambigu pour la detection de langue, mais ecrit en lettres
+    latines il doit recevoir une reponse en lettres latines.
+    """
+    return _est_darija(text or "") or bool(_SALUT_LATIN_RX.match(text or ""))
+
+
 def _est_darija(text: str) -> bool:
     """Darija ecrite en lettres latines : elle doit recevoir une reponse arabe."""
     return len(_DARIJA_RX.findall(text or "")) >= 1

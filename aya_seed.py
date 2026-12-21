@@ -608,3 +608,32 @@ SEED_QR += [
         "Tu es dans quel pays ?",
     ),
 ]
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# Darija en LETTRES LATINES (demande de Ndine, 21 decembre 2026).
+# Le client qui ecrit « wach kayn chi site » recoit une reponse en lettres
+# latines, jamais en lettres arabes : meme alphabet que lui.
+# ══════════════════════════════════════════════════════════════════════════
+SEED_QR_DARIJA_LATINE: list[tuple[list[str], str]] = [
+    (["wach kayn chi site", "wach 3andkom site", "wach andkom site", "wach kayn site",
+      "3andkom site", "andkom site", "wach kayn chi site web"],
+     "Ah oui, kayn 😊 Komara Agency kat dir des sites web, des bots WhatsApp w Telegram, "
+     "des logos w des affiches. Wach bghiti site vitrine wla boutique en ligne ?"),
+    (["bghit wahed logo", "bghit chi logo", "bghit logo", "bghit na3mel logo",
+      "bghit n3mel logo", "chhal logo", "bghit wahed site", "bghit chi site"],
+     "Mzyan, hadak l'khedma dyalna 💪 Le logo, c'est {LOGO} w kay sali f 24h. "
+     "Goul liya smiyt l'projet dyalek w nbdaw ?".format(**FMT)),
+    (["chhal hadi", "chhal hada", "chhal taman", "chhal thaman", "chhal l'prix",
+      "chhal prix", "chhal kayn", "chhal l'khedma"],
+     "Ghadi n'fhem mzyan: le logo {LOGO}, le site vitrine {SITE}, le bot WhatsApp "
+     "{BOT_WHATSAPP}, le pack premium {PACK_PREMIUM}. Chnou bghiti nbdaw bih ?".format(**FMT)),
+    (["salam", "salamo", "salam aya", "sbah lkhir", "labas", "kidayr", "kidayra"],
+     "Salam 👋 ana Aya, men Komara Agency. Chnou bghiti tdir: bot, site, wla logo ?"),
+    (["safi", "wakha", "wakha safi", "mzyan", "zwina", "bzaf mzyan"],
+     "Mzyan bezzaf 😊 Chnou bghiti nkemlou bih ?"),
+    (["fin kaynin", "fin ntwajdo", "fin kayna l'agence", "wach nta f lmaghrib",
+      "wach ntouma f lmaghrib", "wach f casablanca"],
+     "L'agence guinéenne 🇬🇳, w l'khedma kamla online, men ay blassa. "
+     "Ndine daba f l'Maroc. Nta fin kayn ?"),
+]
