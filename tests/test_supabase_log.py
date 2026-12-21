@@ -12,6 +12,7 @@ import supabase_log
 class _Faux(BaseHTTPRequestHandler):
     recus: list = []
     statut = 201
+    refus = None  # (colonne, code, corps) : refuse une fois, puis accepte
 
     def do_POST(self):  # noqa: N802
         taille = int(self.headers.get("Content-Length", 0))
@@ -21,6 +22,13 @@ class _Faux(BaseHTTPRequestHandler):
             "auth": self.headers.get("Authorization"),
             "corps": json.loads(self.rfile.read(taille).decode("utf-8")),
         })
+        if _Faux.refus:
+            colonne, code, corps = _Faux.refus
+            _Faux.refus = None
+            self.send_response(code)
+            self.end_headers()
+            self.wfile.write(corps.encode("utf-8"))
+            return
         self.send_response(_Faux.statut)
         self.end_headers()
         self.wfile.write(b'{"message":"refuse"}' if _Faux.statut >= 400 else b"")
@@ -31,7 +39,7 @@ class _Faux(BaseHTTPRequestHandler):
 
 @pytest.fixture()
 def faux(monkeypatch):
-    _Faux.recus, _Faux.statut = [], 201
+    _Faux.recus, _Faux.statut, _Faux.refus = [], 201, None
     srv = HTTPServer(("127.0.0.1", 0), _Faux)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     monkeypatch.setenv("SUPABASE_URL", f"http://127.0.0.1:{srv.server_port}")
@@ -61,7 +69,7 @@ def test_un_echange_arrive_dans_la_table_messages(faux):
     assert _attendre(lambda: faux.recus)
     recu = faux.recus[-1]
     assert recu["chemin"] == "/rest/v1/messages"
-    assert recu["corps"] == {"numero": "212600000000", "messages": "Combien un logo ?", "reponse_aya": "50 €"}
+    assert recu["corps"] == {"numero": "212600000000", "message": "Combien un logo ?", "reponse_aya": "50 €"}
     assert recu["cle"] == "CLE-SECRETE-XYZ" and recu["auth"] == "Bearer CLE-SECRETE-XYZ"
 
 
@@ -101,3 +109,20 @@ def test_health_expose_l_etat_supabase_sans_secret():
 
     etat = TestClient(A.app).get("/api/health").json()
     assert "supabase" in etat and "configure" in etat["supabase"]
+
+
+def test_colonne_absente_la_ligne_passe_quand_meme(faux):
+    """PGRST204 : une colonne inconnue ne doit pas perdre l'echange."""
+    faux.refus = ("message", 400,
+                  '{"code":"PGRST204","message":"Could not find the \'message\' column of \'messages\'"}')
+    supabase_log.enregistrer_echange("s4", "a", "b")
+    assert _attendre(lambda: len(faux.recus) >= 2, delai=4)
+    second = faux.recus[-1]["corps"]
+    assert "message" not in second
+    assert second.get("numero") == "s4" and second.get("reponse_aya") == "b"
+
+
+def test_nom_de_colonne_extrait_de_l_erreur():
+    corps = '{"code":"PGRST204","message":"Could not find the \'numéro\' column of \'messages\'"}'
+    assert supabase_log._colonne_manquante(corps) == "numéro"
+    assert supabase_log._colonne_manquante("rien") == ""

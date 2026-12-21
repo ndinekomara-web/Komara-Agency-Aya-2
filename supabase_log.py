@@ -46,6 +46,11 @@ def _cle() -> str:
     return os.getenv("SUPABASE_KEY", "").strip()
 
 
+def _col(nom: str, defaut: str) -> str:
+    """Nom de colonne, surchargeable si la table change de vocabulaire."""
+    return os.getenv(f"SUPABASE_COL_{nom.upper()}", defaut).strip() or defaut
+
+
 def _table_messages() -> str:
     return os.getenv("SUPABASE_TABLE", "messages").strip() or "messages"
 
@@ -87,6 +92,17 @@ def _envoyer(table: str, ligne: dict[str, Any]) -> None:
         pass
 
 
+def _colonne_manquante(corps: str) -> str:
+    """Extrait le nom de colonne d'une erreur PGRST204 de Supabase."""
+    marqueur = "Could not find the '"
+    i = corps.find(marqueur)
+    if i < 0:
+        return ""
+    debut = i + len(marqueur)
+    fin = corps.find("'", debut)
+    return corps[debut:fin] if fin > debut else ""
+
+
 def _boucle() -> None:
     global _derniere_erreur, _envoyes
     while True:
@@ -103,6 +119,18 @@ def _boucle() -> None:
                 pass
             _derniere_erreur = f"HTTP {exc.code} {corps}".strip()
             logger.warning("Supabase refuse l'écriture : %s", _derniere_erreur)
+            # PGRST204 : une colonne n'existe pas dans la table. On la retire et on
+            # reessaie, pour ne pas perdre la ligne a cause d'un seul nom.
+            manquante = _colonne_manquante(corps)
+            if exc.code == 400 and manquante and manquante in ligne:
+                allege = {k: v for k, v in ligne.items() if k != manquante}
+                if allege:
+                    try:
+                        _envoyer(table, allege)
+                        _envoyes += 1
+                        logger.warning("Ecriture passee sans la colonne %s", manquante)
+                    except Exception:
+                        pass
         except Exception as exc:  # réseau coupé, DNS, délai dépassé
             _derniere_erreur = f"{type(exc).__name__}: {str(exc)[:120]}"
             logger.warning("Supabase injoignable : %s", _derniere_erreur)
@@ -138,9 +166,9 @@ def enregistrer_echange(numero: str, message: str, reponse: str) -> bool:
     « messages » et « reponse_aya » (sans accent, comme les autres colonnes).
     """
     return _poster(_table_messages(), {
-        "numero": str(numero)[:64],
-        "messages": str(message)[:4000],
-        "reponse_aya": str(reponse)[:4000],
+        _col("numero", "numero"): str(numero)[:64],
+        _col("message", "message"): str(message)[:4000],
+        _col("reponse", "reponse_aya"): str(reponse)[:4000],
     })
 
 
