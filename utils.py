@@ -126,6 +126,19 @@ def _langdetect(text: str) -> str | None:
 _ARABE_RX = re.compile(r"[\u0600-\u06FF]")
 
 
+_DARIJA_RX = re.compile(
+    r"\b(?:wach|wacha|wakha|bghit|bghina|chhal|ch7al|kayn|kayna|mzyan|mzyana|zwina|"
+    r"safi|daba|walo|bezaf|bzaf|3afak|afak|labas|kidayr|kidayra|fin|mnin|"
+    r"chkoun|ach|chno|chnou|kifach|kifash|3ndkom|andkom|3andkom)\b",
+    re.IGNORECASE,
+)
+
+
+def _est_darija(text: str) -> bool:
+    """Darija ecrite en lettres latines : elle doit recevoir une reponse arabe."""
+    return len(_DARIJA_RX.findall(text or "")) >= 1
+
+
 def detect_language_simple(text: str) -> str:
     """Détection de langue : marqueurs forts par langue, puis langdetect.
 
@@ -136,6 +149,8 @@ def detect_language_simple(text: str) -> str:
     if _ARABE_RX.search(text or ""):
         return "ar"
 
+    if _est_darija(text or ""):
+        return "ar"
     low = f" {(text or '').casefold().strip()} "
     words = [w for w in low.split() if w]
 
@@ -232,3 +247,33 @@ def never_say_robot(text: str, lang: str = "fr") -> str:
     # une vraie information commerciale).
     cleaned = _ROBOT_SELF_RX.sub(replacement, text)
     return cleaned
+
+
+_EMOJI_RX = re.compile(
+    "[\U0001F300-\U0001FAFF\U00002600-\U000027BF\u2700-\u27BF]"
+)
+_DRAPEAU_RX = re.compile("[\U0001F1E6-\U0001F1FF]{2}")
+
+
+def un_seul_emoji(texte: str) -> str:
+    """Regle 5 de Ndine : un seul emoji. Les drapeaux (origine) sont preserves."""
+    if not texte:
+        return texte
+    vus = 0
+    sortie = []
+    i = 0
+    while i < len(texte):
+        paire = texte[i:i + 2]
+        if _DRAPEAU_RX.fullmatch(paire):
+            sortie.append(paire)
+            i += 2
+            continue
+        ch = texte[i]
+        if _EMOJI_RX.match(ch):
+            vus += 1
+            if vus > 1:
+                i += 1
+                continue
+        sortie.append(ch)
+        i += 1
+    return re.sub(r"[ \t]{2,}", " ", "".join(sortie)).strip()

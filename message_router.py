@@ -256,6 +256,7 @@ def route_message(chat_id: int, user_text: str, bot_send_func) -> bool:
             message = welcome_back + message
         # Aya ne se présente jamais comme une IA ou un robot.
         message = utils.never_say_robot(message, lang)
+        message = utils.un_seul_emoji(message)
         conversation.remember_question(profile, message)
         # Trace de la dernière réponse : permet de comprendre « 2 » après une liste.
         profile["derniere_reponse"] = message[-800:]
