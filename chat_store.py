@@ -313,6 +313,12 @@ def add_knowledge(lang: str, title: str, content: str) -> int:
         "RETURNING id",
         (lang, title, content, time.time()),
     )
+    # Miroir dans Supabase : la connaissance y est visible et sauvegardee hors Railway.
+    try:
+        import supabase_log
+        supabase_log.enregistrer_connaissance(title, content, source=f"admin-{lang}")
+    except Exception:  # pragma: no cover - ne bloque jamais l'ajout
+        pass
     return int(rows[0]["id"]) if rows else 0
 
 

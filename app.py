@@ -38,6 +38,7 @@ import db
 import invoices
 import notify
 import portfolio
+import supabase_log
 import rag_engine
 import seed_engine
 from config import (
@@ -301,6 +302,7 @@ def health(request: Request) -> dict:
         "version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:7],
         # Visible sans etre admin : permet de savoir si les messages non compris
         # partent vraiment a l'API externe. Aucun secret n'est expose.
+        "supabase": supabase_log.etat(),
         "llm": {
             "configure": llm_local.disponible(),
             "fournisseur": llm_local.fournisseur(),
@@ -459,6 +461,8 @@ async def chat(payload: ChatRequest, request: Request, response: Response) -> di
         chat_store.add_message(session_id, "assistant", result["reply"], result["lang"])
     except Exception:  # pragma: no cover - le client a déjà sa réponse
         logger.exception("Réponse non enregistrée")
+    # Copie dans Supabase, en arrière-plan : une panne ne touche jamais le client.
+    supabase_log.enregistrer_echange(session_id, text, result["reply"])
     return {
         "reply": result["reply"],
         "lang": result["lang"],

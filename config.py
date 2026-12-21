@@ -51,10 +51,6 @@ APP_ACCESS_TOKEN = os.getenv("APP_ACCESS_TOKEN", "").strip()
 ADMIN_ID = os.getenv("ADMIN_ID", "").strip()
 
 # === Google (facultatif) ===
-GOOGLE_SHEETS_ID = os.getenv("GOOGLE_SHEETS_ID", "")
-GOOGLE_DRIVE_FOLDER_ID = os.getenv("GOOGLE_DRIVE_FOLDER_ID", "")
-GOOGLE_CREDENTIALS_PATH = os.getenv("GOOGLE_CREDENTIALS_PATH", "./credentials.json")
-GOOGLE_CREDENTIALS_JSON = os.getenv("GOOGLE_CREDENTIALS_JSON", "")
 
 # === Langue ===
 DEFAULT_LANGUAGE = os.getenv("DEFAULT_LANGUAGE", "fr")

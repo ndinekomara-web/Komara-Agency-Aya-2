@@ -1,0 +1,153 @@
+# -*- coding: utf-8 -*-
+"""Journal des conversations et des connaissances dans Supabase.
+
+Remplace Google Sheets. Aucune dépendance supplémentaire : l'API REST de
+Supabase (PostgREST) est appelée en HTTPS avec la bibliothèque standard.
+
+Règles de sécurité et de robustesse :
+- la clé reste côté serveur (variable Railway SUPABASE_KEY), jamais dans le dépôt ;
+- l'écriture part dans un fil d'arrière-plan : le client n'attend jamais Supabase ;
+- toute panne (réseau, clé, table absente) est avalée et notée dans etat() :
+  Aya continue de répondre, avec sa mémoire principale PostgreSQL de Railway.
+
+Variables Railway :
+  SUPABASE_URL    https://xxxx.supabase.co
+  SUPABASE_KEY    clé « service_role » (jamais la clé publique « anon »)
+  SUPABASE_TABLE  messages (défaut)
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import queue
+import threading
+import urllib.error
+import urllib.request
+from typing import Any
+
+logger = logging.getLogger("komara.supabase")
+
+_TIMEOUT_S = 6.0
+_FILE_MAX = 500  # au-delà, on abandonne les plus anciens plutôt que de saturer la RAM
+
+_file: "queue.Queue[tuple[str, dict[str, Any]]]" = queue.Queue(maxsize=_FILE_MAX)
+_ouvrier: threading.Thread | None = None
+_verrou = threading.Lock()
+_derniere_erreur = ""
+_envoyes = 0
+
+
+def _url() -> str:
+    return os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+
+
+def _cle() -> str:
+    return os.getenv("SUPABASE_KEY", "").strip()
+
+
+def _table_messages() -> str:
+    return os.getenv("SUPABASE_TABLE", "messages").strip() or "messages"
+
+
+def _table_connaissances() -> str:
+    return os.getenv("SUPABASE_TABLE_CONNAISSANCES", "connaissances").strip() or "connaissances"
+
+
+def disponible() -> bool:
+    """Actif seulement si l'adresse et la clé sont renseignées."""
+    return bool(_url() and _cle())
+
+
+def etat() -> dict[str, Any]:
+    """État lisible sans secret : ni l'adresse complète ni la clé ne sortent."""
+    return {
+        "configure": disponible(),
+        "table": _table_messages(),
+        "envoyes": _envoyes,
+        "en_attente": _file.qsize(),
+        "derniere_erreur": _derniere_erreur,
+    }
+
+
+def _envoyer(table: str, ligne: dict[str, Any]) -> None:
+    """Un INSERT via l'API REST de Supabase. Lève en cas d'échec."""
+    requete = urllib.request.Request(
+        f"{_url()}/rest/v1/{table}",
+        data=json.dumps(ligne, ensure_ascii=False).encode("utf-8"),
+        method="POST",
+        headers={
+            "apikey": _cle(),
+            "Authorization": f"Bearer {_cle()}",
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal",
+        },
+    )
+    with urllib.request.urlopen(requete, timeout=_TIMEOUT_S):
+        pass
+
+
+def _boucle() -> None:
+    global _derniere_erreur, _envoyes
+    while True:
+        table, ligne = _file.get()
+        try:
+            _envoyer(table, ligne)
+            _envoyes += 1
+            _derniere_erreur = ""
+        except urllib.error.HTTPError as exc:
+            corps = ""
+            try:
+                corps = exc.read().decode("utf-8", "ignore")[:160]
+            except Exception:  # pragma: no cover
+                pass
+            _derniere_erreur = f"HTTP {exc.code} {corps}".strip()
+            logger.warning("Supabase refuse l'écriture : %s", _derniere_erreur)
+        except Exception as exc:  # réseau coupé, DNS, délai dépassé
+            _derniere_erreur = f"{type(exc).__name__}: {str(exc)[:120]}"
+            logger.warning("Supabase injoignable : %s", _derniere_erreur)
+        finally:
+            _file.task_done()
+
+
+def _demarrer() -> None:
+    global _ouvrier
+    with _verrou:
+        if _ouvrier is None or not _ouvrier.is_alive():
+            _ouvrier = threading.Thread(target=_boucle, name="supabase-log", daemon=True)
+            _ouvrier.start()
+
+
+def _poster(table: str, ligne: dict[str, Any]) -> bool:
+    if not disponible():
+        return False
+    _demarrer()
+    try:
+        _file.put_nowait((table, ligne))
+        return True
+    except queue.Full:
+        global _derniere_erreur
+        _derniere_erreur = "file pleine : écriture abandonnée"
+        return False
+
+
+def enregistrer_echange(numero: str, message: str, reponse: str) -> bool:
+    """Une ligne par échange : numéro / identifiant de session, question, réponse d'Aya.
+
+    Les noms de colonnes suivent la table créée dans Supabase : « numero »,
+    « messages » et « reponse_aya » (sans accent, comme les autres colonnes).
+    """
+    return _poster(_table_messages(), {
+        "numero": str(numero)[:64],
+        "messages": str(message)[:4000],
+        "reponse_aya": str(reponse)[:4000],
+    })
+
+
+def enregistrer_connaissance(question: str, reponse: str, source: str = "aya") -> bool:
+    """Une connaissance apprise par le bot : question, réponse, d'où elle vient."""
+    return _poster(_table_connaissances(), {
+        "question": str(question)[:1000],
+        "reponse": str(reponse)[:4000],
+        "source": str(source)[:40],
+    })
