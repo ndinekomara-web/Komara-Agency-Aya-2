@@ -277,3 +277,4 @@ def un_seul_emoji(texte: str) -> str:
         sortie.append(ch)
         i += 1
     return re.sub(r"[ \t]{2,}", " ", "".join(sortie)).strip()
+
