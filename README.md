@@ -234,4 +234,4 @@ python -m pytest tests -q
 
 ## Licence
 
-© Komara Agency. Tous droits réservés.
+MIT. Voir le fichier `LICENSE`.
