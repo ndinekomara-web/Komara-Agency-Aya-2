@@ -719,7 +719,8 @@ async def upload(request: Request, response: Response, file: UploadFile = File(.
     # dans la bulle, et revient après rechargement de la page.
     is_image = (file.content_type or "").startswith("image/")
     is_audio = (file.content_type or "").startswith("audio/")
-    kind = "img" if is_image else ("aud" if is_audio else "doc")
+    is_video = genre == "video"
+    kind = "img" if is_image else ("aud" if is_audio else ("vid" if is_video else "doc"))
     marker = f"[[file:{upload_id}:{kind}:{file.filename or 'fichier'}]]"
     chat_store.add_message(session, "user", marker, lang)
     chat_store.add_message(session, "assistant", reply, lang)
@@ -741,8 +742,9 @@ def my_upload(upload_id: int, session_id: str = ""):
     if not row:
         raise HTTPException(status_code=404, detail="Fichier introuvable.")
     content_type = row.get("content_type") or "application/octet-stream"
-    # Seules les images s'affichent dans la page ; le reste se télécharge.
-    disposition = "inline" if content_type.startswith("image/") else "attachment"
+    # Images et vidéos s'affichent dans la page ; le reste se télécharge.
+    visible = content_type.startswith(("image/", "video/"))
+    disposition = "inline" if visible else "attachment"
     return Response(
         content=row["data"],
         media_type=content_type,

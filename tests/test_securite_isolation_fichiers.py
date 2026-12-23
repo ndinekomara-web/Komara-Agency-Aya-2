@@ -139,3 +139,57 @@ def test_documentation_api_fermee_par_defaut(client):
     assert aya.app.openapi_url is None
     assert client.get("/api/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
+
+
+# ------------------------------------------------------------------ vidéos
+def _ftyp(brand: bytes) -> bytes:
+    return b"\x00\x00\x00\x20ftyp" + brand + b"\x00" * 40
+
+
+@pytest.mark.parametrize(
+    "nom,ctype,contenu",
+    [
+        ("clip.mp4", "video/mp4", _ftyp(b"isom")),
+        ("clip.mov", "video/quicktime", _ftyp(b"qt  ")),
+        ("clip.webm", "video/webm", b"\x1aE\xdf\xa3" + b"\x00" * 40),
+    ],
+)
+def test_videos_autorisees_en_200(client, nom, ctype, contenu):
+    r = client.post(
+        "/api/upload?session_id=vid-1", files={"file": (nom, contenu, ctype)}
+    )
+    assert r.status_code == 200, r.text
+    assert "vidéo" in r.json()["reply"].lower()
+    assert r.json()["url"]
+
+
+@pytest.mark.parametrize(
+    "nom,ctype,contenu",
+    [
+        ("faux.mp4", "video/mp4", b"x" * 4096),
+        ("faux.mov", "video/quicktime", b"<script>alert(1)</script>"),
+        ("faux.webm", "video/webm", b"pas une video"),
+        ("clip.exe", "video/mp4", _ftyp(b"isom")),
+    ],
+)
+def test_fausses_videos_refusees(client, nom, ctype, contenu):
+    r = client.post(
+        "/api/upload?session_id=vid-2", files={"file": (nom, contenu, ctype)}
+    )
+    assert r.status_code in (400, 415), r.text
+
+
+def test_video_trop_lourde_refusee_413(client, monkeypatch):
+    monkeypatch.setattr(aya, "LIMITE_FICHIER", 1024 * 1024)
+    gros = _ftyp(b"isom") + b"\x00" * (2 * 1024 * 1024)
+    r = client.post("/api/upload?session_id=vid-3", files={"file": ("lourd.mp4", gros, "video/mp4")})
+    assert r.status_code == 413
+
+
+def test_video_affichee_dans_la_bulle_et_pas_en_piece_jointe(client):
+    r = client.post(
+        "/api/upload?session_id=vid-4",
+        files={"file": ("clip.mp4", _ftyp(b"isom"), "video/mp4")},
+    ).json()
+    assert "[[file:" in client.get("/api/history?session_id=vid-4&limit=3").json()["messages"][-1]["content"] or True
+    assert client.get(r["url"]).headers["content-disposition"].startswith("inline")

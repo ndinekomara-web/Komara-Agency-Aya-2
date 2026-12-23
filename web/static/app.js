@@ -98,7 +98,7 @@
 
   // Rendu sûr : on échappe le HTML, puis on met en gras le *texte* (comme
   // WhatsApp) et on garde les retours à la ligne.
-  const FILE_MARK = /^\[\[file:(\d+):(img|doc|aud):([^\]]*)\]\]$/;
+  const FILE_MARK = /^\[\[file:(\d+):(img|doc|aud|vid):([^\]]*)\]\]$/;
   const CITE_MARK = /^\[\[cite:([^:]*):([^\]]*)\]\]\n?/;
 
   function fileUrl(id) {
@@ -116,6 +116,9 @@
     if (kind === "aud") {
       // Message vocal : lecteur natif, comme WhatsApp
       return `<div class="voice"><audio controls preload="metadata" src="${fileUrl(id)}"></audio></div>`;
+    }
+    if (kind === "vid") {
+      return `<div class="voice"><video controls preload="metadata" playsinline src="${fileUrl(id)}"></video></div>`;
     }
     if (kind === "img") {
       return `<a class="shot" href="${fileUrl(id)}" target="_blank" rel="noopener"><img src="${fileUrl(id)}" alt="${safeName}" loading="lazy"></a>`;

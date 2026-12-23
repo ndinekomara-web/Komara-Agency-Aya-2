@@ -91,6 +91,7 @@ TYPES_AUTORISES: dict[str, tuple[str, ...]] = {
     "document": (".doc", ".docx", ".odt", ".txt", ".rtf"),
     "tableau": (".csv", ".xls", ".xlsx", ".ods"),
     "audio": (".mp3", ".ogg", ".oga", ".wav", ".m4a", ".aac", ".opus", ".webm"),
+    "video": (".mp4", ".mov", ".m4v", ".webm"),
 }
 
 EXTENSIONS_INTERDITES = (
@@ -141,10 +142,12 @@ def _genre_reel(data: bytes) -> str | None:
         return "audio"
     if b[:4] == b"RIFF" and data[8:12] == b"WAVE":
         return "audio"
-    if data[4:8] == b"ftyp" and data[8:12] in (b"M4A ", b"mp42", b"isom"):
-        return "audio"
+    if data[4:8] == b"ftyp":
+        # Conteneur MP4 : sert a la video (mp4, mov) comme a l'audio (m4a).
+        return "mp4"
     if b.startswith(b"\x1aE\xdf\xa3"):
-        return "audio"
+        # Matroska / WebM : conteneur audio ou video.
+        return "webm"
     return None
 
 
@@ -181,13 +184,18 @@ def verifier(filename: str = "", content_type: str = "", data: bytes = b"") -> t
     genre = _genre_extension(nom)
     if genre is None:
         return False, "", "Format non autorisé."
+    if ext == ".webm":
+        # Meme conteneur pour un vocal et une video : c'est l'en-tete annonce qui tranche.
+        genre = "audio" if (content_type or "").lower().startswith("audio/") else "video"
     reel = _genre_reel(data or b"")
     if genre == "image" and reel != "image":
         return False, "", "Le fichier n'est pas une image valide."
     if genre == "pdf" and reel != "pdf":
         return False, "", "Le fichier n'est pas un PDF valide."
-    if genre == "audio" and reel != "audio":
+    if genre == "audio" and reel not in ("audio", "mp4", "webm"):
         return False, "", "Le fichier n'est pas un audio valide."
+    if genre == "video" and reel not in ("mp4", "webm"):
+        return False, "", "Le fichier n'est pas une vidéo valide."
     if genre == "document":
         if ext in (".txt", ".rtf"):
             if not _est_texte(data or b""):
