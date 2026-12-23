@@ -73,7 +73,13 @@ ANSWER_TIMEOUT = env_float("ANSWER_TIMEOUT", 25.0)
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
-app = FastAPI(title=APP_NAME, docs_url="/api/docs", redoc_url=None)
+_DOCS_PUBLICS = (os.getenv("ENABLE_API_DOCS", "") or "").strip().lower() in ("1", "true", "yes", "oui")
+app = FastAPI(
+    title=APP_NAME,
+    docs_url="/api/docs" if _DOCS_PUBLICS else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if _DOCS_PUBLICS else None,
+)
 chat_store.init_db()
 
 
@@ -176,6 +182,11 @@ def _authorized(request: Request) -> bool:
     supplied = request.headers.get("x-access-token") or request.cookies.get("aya_access") or ""
     return secrets.compare_digest(supplied, APP_ACCESS_TOKEN)
 
+
+def _est_https(request: Request) -> bool:
+    """HTTPS réel, même derrière le proxy Railway (X-Forwarded-Proto)."""
+    proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return proto == "https" or request.url.scheme == "https"
 
 def _client_ip(request: Request) -> str:
     """IP réelle du visiteur, même derrière le proxy de Railway."""
@@ -334,7 +345,7 @@ def admin_pin(payload: dict, request: Request, response: Response) -> dict:
     if not _authorized(request):
         raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
     cle = "pin:" + _client_ip(request)
-    attente = _trop_d_essais(cle, maxi=5, fenetre=900, punition=1800)
+    attente = _trop_d_essais(cle, maxi=4, fenetre=900, punition=1800)
     if attente > 0:
         chat_store.add_alert("securite", "Code admin : trop d'essais", f"IP {_client_ip(request)}")
         raise HTTPException(
@@ -352,7 +363,7 @@ def admin_pin(payload: dict, request: Request, response: Response) -> dict:
         token,
         httponly=True,
         samesite="lax",
-        secure=request.url.scheme == "https",
+        secure=_est_https(request),
         max_age=_ADMIN_TOKEN_TTL,
     )
     return {"ok": True, "token": token, "expires_in": _ADMIN_TOKEN_TTL}
@@ -379,7 +390,7 @@ def login(payload: LoginRequest, request: Request, response: Response) -> dict:
         APP_ACCESS_TOKEN,
         httponly=True,
         samesite="lax",
-        secure=request.url.scheme == "https",
+        secure=_est_https(request),
         max_age=60 * 60 * 24 * 30,
     )
     return {"ok": True}
@@ -486,7 +497,7 @@ def _jeton_navigateur(request: Request, response: Response) -> str:
         jeton,
         httponly=True,
         samesite="lax",
-        secure=request.url.scheme == "https",
+        secure=_est_https(request),
         max_age=60 * 60 * 24 * 180,
     )
     return jeton
@@ -663,7 +674,7 @@ async def en_tetes_de_securite(request: Request, call_next):
     reponse.headers.setdefault("Referrer-Policy", "no-referrer")
     reponse.headers.setdefault("Permissions-Policy", "geolocation=(), camera=(), microphone=(), payment=()")
     reponse.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-    if request.url.scheme == "https":
+    if _est_https(request):
         reponse.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if chemin.startswith("/api/admin") or chemin in ("/admin", "/api/login"):
         reponse.headers.setdefault("Cache-Control", "no-store")
@@ -693,6 +704,9 @@ async def upload(request: Request, response: Response, file: UploadFile = File(.
         )
     if not data:
         raise HTTPException(status_code=400, detail="Fichier vide.")
+    accepte, genre_valide, raison = files_kind.verifier(file.filename or "", file.content_type or "", data)
+    if not accepte:
+        raise HTTPException(status_code=415, detail=raison)
     session = _session_du_client(request, response, session_id) or "anonyme"
     upload_id = chat_store.add_upload(session, file.filename or "fichier", file.content_type or "", data)
     notify.file_received(session, file.filename or "fichier")
@@ -866,16 +880,18 @@ def delete_message(message_id: int, session_id: str) -> dict:
 
 
 @app.get("/api/search", dependencies=[Depends(require_access)])
-def search(session_id: str, q: str) -> dict:
+def search(request: Request, response: Response, session_id: str, q: str) -> dict:
+    if not _session_autorisee(request, response, session_id):
+        raise HTTPException(status_code=403, detail="Cette conversation n'est pas la tienne.")
     needle = q.strip()
     if len(needle) < 2:
         return {"messages": []}
     return {"messages": chat_store.search_messages(session_id, needle)}
 
 
-@app.get("/api/leads", dependencies=[Depends(require_access)])
+@app.get("/api/leads", dependencies=[Depends(require_admin)])
 def list_leads(limit: int = 50) -> dict:
-    """Numéros laissés par les clients (réservé à l'équipe)."""
+    """Numéros laissés par les clients (équipe uniquement)."""
     limit = max(1, min(limit, 200))
     return {"leads": chat_store.leads(limit)}
 
@@ -921,9 +937,9 @@ def quote_pdf_client(quote_id: int, session_id: str = ""):
     )
 
 
-@app.get("/api/quotes", dependencies=[Depends(require_access)])
+@app.get("/api/quotes", dependencies=[Depends(require_admin)])
 def list_quotes(limit: int = 50) -> dict:
-    """Demandes de devis confirmées (réservé à l'équipe)."""
+    """Demandes de devis confirmées (équipe uniquement)."""
     limit = max(1, min(limit, 200))
     return {"quotes": chat_store.quotes(limit)}
 

@@ -78,3 +78,134 @@ def ack(kind: str, filename: str = "") -> str:
     if kind == "archive":
         return f"Bien reçu, j'ai ton archive{nom} 📦 Je la transmets à Ndine avec ton projet."
     return f"Bien reçu, j'ai ton document{nom} 📎 Ndine le voit dans son espace, je le garde pour ton dossier."
+
+
+# ---------------------------------------------------------------------------
+# Liste blanche : seuls les formats utiles à Aya passent.
+# On vérifie l'extension ET les octets d'en-tête (le type réel), jamais le
+# seul nom ni le content-type annoncé par le navigateur.
+# ---------------------------------------------------------------------------
+TYPES_AUTORISES: dict[str, tuple[str, ...]] = {
+    "image": (".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif"),
+    "pdf": (".pdf",),
+    "document": (".doc", ".docx", ".odt", ".txt", ".rtf"),
+    "tableau": (".csv", ".xls", ".xlsx", ".ods"),
+    "audio": (".mp3", ".ogg", ".oga", ".wav", ".m4a", ".aac", ".opus", ".webm"),
+}
+
+EXTENSIONS_INTERDITES = (
+    ".exe", ".bat", ".cmd", ".com", ".msi", ".scr", ".pif", ".cpl", ".dll", ".sys",
+    ".vbs", ".vbe", ".wsf", ".hta", ".lnk", ".reg", ".js", ".mjs", ".jse",
+    ".html", ".htm", ".xhtml", ".shtml", ".svg", ".svgz",
+    ".sh", ".bash", ".zsh", ".ps1", ".psm1", ".php", ".phtml", ".py", ".pyc",
+    ".rb", ".pl", ".jar", ".class", ".apk", ".dmg", ".iso", ".bin",
+    ".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz",
+    ".sql", ".xml", ".xsl", ".yaml", ".yml", ".ini", ".conf",
+)
+
+_EXTENSIONS_AUTORISEES = {ext for exts in TYPES_AUTORISES.values() for ext in exts}
+
+
+def _genre_extension(nom: str) -> str | None:
+    nom = (nom or "").lower()
+    for genre, exts in TYPES_AUTORISES.items():
+        if any(nom.endswith(ext) for ext in exts):
+            return genre
+    return None
+
+
+def _genre_reel(data: bytes) -> str | None:
+    """Genre déduit des octets d'en-tête : le contenu réel, pas le nom."""
+    b = data[:16]
+    if b.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image"
+    if b.startswith(b"\xff\xd8\xff"):
+        return "image"
+    if b[:6] in (b"GIF87a", b"GIF89a"):
+        return "image"
+    if b[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image"
+    if b[:2] == b"BM":
+        return "image"
+    if b[4:12] in (b"ftypheic", b"ftypheix", b"ftypmif1", b"ftyphevc"):
+        return "image"
+    if b.startswith(b"%PDF"):
+        return "pdf"
+    if b.startswith(b"PK\x03\x04"):
+        return "office"
+    if b.startswith(b"\xd0\xcf\x11\xe0"):
+        return "office_ancien"
+    if b.startswith(b"ID3") or b[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "audio"
+    if b.startswith(b"OggS") or b.startswith(b"fLaC"):
+        return "audio"
+    if b[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio"
+    if data[4:8] == b"ftyp" and data[8:12] in (b"M4A ", b"mp42", b"isom"):
+        return "audio"
+    if b.startswith(b"\x1aE\xdf\xa3"):
+        return "audio"
+    return None
+
+
+def _est_texte(data: bytes) -> bool:
+    """Un vrai fichier texte : aucun octet nul et décodable."""
+    if b"\x00" in data[:8192]:
+        return False
+    try:
+        data[:8192].decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        try:
+            data[:8192].decode("latin-1")
+            return True
+        except UnicodeDecodeError:
+            return False
+
+
+def verifier(filename: str = "", content_type: str = "", data: bytes = b"") -> tuple[bool, str, str]:
+    """Valide un envoi de client.
+
+    Retourne ``(accepte, genre, raison)``. Le genre sert à composer la réponse.
+    """
+    nom = (filename or "").lower()
+    ext = ""
+    for candidat in sorted(_EXTENSIONS_AUTORISEES, key=len, reverse=True):
+        if nom.endswith(candidat):
+            ext = candidat
+            break
+    if any(nom.endswith(interdit) for interdit in EXTENSIONS_INTERDITES):
+        return False, "", "Ce type de fichier est refusé pour raisons de sécurité."
+    if not ext:
+        return False, "", "Format non autorisé. Envoie une image, un PDF, un document, un tableau ou un fichier audio."
+    genre = _genre_extension(nom)
+    if genre is None:
+        return False, "", "Format non autorisé."
+    reel = _genre_reel(data or b"")
+    if genre == "image" and reel != "image":
+        return False, "", "Le fichier n'est pas une image valide."
+    if genre == "pdf" and reel != "pdf":
+        return False, "", "Le fichier n'est pas un PDF valide."
+    if genre == "audio" and reel != "audio":
+        return False, "", "Le fichier n'est pas un audio valide."
+    if genre == "document":
+        if ext in (".txt", ".rtf"):
+            if not _est_texte(data or b""):
+                return False, "", "Le fichier texte est illisible."
+        elif ext in (".docx", ".odt"):
+            if reel != "office":
+                return False, "", "Le document n'est pas un fichier Word/ODT valide."
+        elif ext == ".doc":
+            if reel not in ("office", "office_ancien"):
+                return False, "", "Le document n'est pas un fichier Word valide."
+    if genre == "tableau":
+        if ext == ".csv":
+            if not _est_texte(data or b""):
+                return False, "", "Le tableau CSV est illisible."
+        elif ext in (".xlsx", ".ods"):
+            if reel != "office":
+                return False, "", "Le tableau n'est pas un fichier Excel/ODS valide."
+        elif ext == ".xls":
+            if reel not in ("office", "office_ancien"):
+                return False, "", "Le tableau n'est pas un fichier Excel valide."
+    return True, genre, ""

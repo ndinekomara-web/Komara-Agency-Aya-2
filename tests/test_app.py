@@ -3,6 +3,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+import base64
+
+_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
+
 import app as aya
 import rag_engine
 
@@ -126,7 +132,11 @@ def test_devis_flow_is_reachable_and_recorded():
     step4 = client.post("/api/chat", json={"message": "oui", "session_id": session}).json()
     assert ("noté" in step4["reply"].lower()) or ("24h" in step4["reply"])
 
-    quotes = client.get("/api/quotes").json()["quotes"]
+    aya.ADMIN_ID = "testclient"
+    try:
+        quotes = client.get("/api/quotes").json()["quotes"]
+    finally:
+        aya.ADMIN_ID = ""
     assert any(q["service"] == "Bot WhatsApp" and q["budget"] == "150 euros" for q in quotes)
 
 
@@ -252,12 +262,12 @@ def test_upload_and_search_and_delete():
     try:
         sent = client.post(
             "/api/upload",
-            files={"file": ("logo.png", b"contenu-image", "image/png")},
+            files={"file": ("logo.png", _PNG, "image/png")},
             data={"session_id": "up-1"},
         )
         assert sent.status_code == 200
         upload_id = sent.json()["id"]
-        assert client.get(f"/api/admin/uploads/{upload_id}").content == b"contenu-image"
+        assert client.get(f"/api/admin/uploads/{upload_id}").content == _PNG
 
         client.post("/api/chat", json={"message": "livraison speciale kankan", "session_id": "up-1"})
         found = client.get("/api/search", params={"session_id": "up-1", "q": "kankan"}).json()["messages"]

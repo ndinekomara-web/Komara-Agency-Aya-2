@@ -311,11 +311,17 @@ def test_client_sees_own_file_and_nobody_elses():
     assert history[0]["content"].startswith("[[file:")
 
 
-def test_uploaded_html_never_runs_in_the_page():
-    trap = client.post(
+def test_uploaded_html_refuse_et_texte_ne_s_execute_pas():
+    """Le HTML est refusé net, et un fichier texte reste téléchargé, jamais exécuté."""
+    refus = client.post(
         "/api/upload?session_id=owner-C", files={"file": ("x.html", b"<script>1</script>", "text/html")}
+    )
+    assert refus.status_code == 415
+
+    note = client.post(
+        "/api/upload?session_id=owner-C", files={"file": ("note.txt", b"bonjour", "text/plain")}
     ).json()
-    reply = client.get(trap["url"])
+    reply = client.get(note["url"])
     assert reply.headers["content-disposition"].startswith("attachment")
     assert reply.headers["x-content-type-options"] == "nosniff"
 

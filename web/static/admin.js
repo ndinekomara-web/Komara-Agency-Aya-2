@@ -303,12 +303,21 @@
       for (const o of orders) {
         const li = document.createElement("li");
         const when = new Date(o.created_at * 1000).toLocaleString("fr-FR");
-        li.innerHTML =
-          '<div class="entry-head"><strong>Commande #' + o.id + "</strong>" +
-          '<span class="badge">' + Number(o.total).toFixed(0) + " \u20ac</span></div>" +
-          '<div class="entry-body">' + o.summary + "</div>" +
-          '<div class="entry-meta">' + (o.customer || "\u2014") + " \u00b7 " +
-          (o.address || "\u2014") + " \u00b7 " + when + "</div>";
+        const head = document.createElement("div");
+        head.className = "entry-head";
+        const num = document.createElement("strong");
+        num.textContent = "Commande #" + o.id;
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = Number(o.total).toFixed(0) + " \u20ac";
+        head.append(num, badge);
+        const body = document.createElement("div");
+        body.className = "entry-body";
+        body.textContent = o.summary || "";
+        const meta = document.createElement("div");
+        meta.className = "entry-meta";
+        meta.textContent = (o.customer || "\u2014") + " \u00b7 " + (o.address || "\u2014") + " \u00b7 " + when;
+        li.append(head, body, meta);
         const invoice = document.createElement("a");
         invoice.href = "/api/quotes/" + o.id + "/invoice.pdf";
         invoice.className = "btn small";

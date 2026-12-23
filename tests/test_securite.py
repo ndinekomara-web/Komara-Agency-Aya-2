@@ -42,11 +42,11 @@ def test_bon_mot_de_passe_remet_le_compteur_a_zero(client):
     assert client.post("/api/login", json={"token": "faux"}).status_code == 401
 
 
-def test_pin_admin_bloque_apres_cinq_essais(client):
+def test_pin_admin_bloque_apres_quatre_essais(client):
     client.post("/api/login", json={"token": "motdepasse-test"})
     codes = [client.post("/api/admin/pin", json={"pin": f"000{i}"}).status_code for i in range(8)]
-    assert codes.count(403) == 5, codes
-    assert codes[5:] == [429, 429, 429], codes
+    assert codes.count(403) == 4, codes
+    assert codes[4:] == [429, 429, 429, 429], codes
 
 
 def test_pin_juste_ouvre_ladmin(client):
