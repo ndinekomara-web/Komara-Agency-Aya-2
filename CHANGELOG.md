@@ -12,9 +12,9 @@ Première version durcie, prête pour la mise en ligne.
 - Isolation des données : `/api/search` vérifie que la session appartient au
   client (403 sinon), `/api/leads` et `/api/quotes` réservés à l'administrateur.
 - Fichiers : liste blanche d'extensions (images, pdf, doc/docx/odt/txt/rtf,
-  xls/xlsx/csv/ods, audio) et vérification du type réel par les octets
-  d'en-tête. `.exe`, `.bat`, `.html`, `.svg`, `.js`, `.sh`, archives et le reste
-  refusés en 415.
+  xls/xlsx/csv/ods, audio, vidéo mp4/mov/webm) et vérification du type réel par
+  les octets d'en-tête. `.exe`, `.bat`, `.html`, `.svg`, `.js`, `.sh`, archives
+  et le reste refusés en 415.
 - `/api/docs` et `/openapi.json` fermés sauf `ENABLE_API_DOCS=1`.
 - Code admin limité à 4 essais, puis 429 pendant 30 minutes.
 - Cookies `HttpOnly`, `SameSite=Lax`, `Secure` reconnu derrière le proxy.
@@ -28,7 +28,8 @@ Première version durcie, prête pour la mise en ligne.
 - Workflow `CI` : compilation, tests, lint bloquant puis complet.
 - Workflow `Sécurité` : CodeQL, gitleaks sur tout l'historique, pip-audit, bandit.
 - `CHANGELOG.md`, procédure de release et protection de `main`.
-- 21 tests de sécurité supplémentaires (isolation, liste blanche de fichiers).
+- 30 tests de sécurité supplémentaires (isolation, liste blanche de fichiers,
+  vidéos : mp4/mov/webm acceptés, faux fichiers refusés, 413 au-delà de 25 Mo).
 
 ### Modifié
 
@@ -38,4 +39,4 @@ Première version durcie, prête pour la mise en ligne.
 
 ### Tests
 
-- 406 tests passent en local et en CI.
+- 415 tests passent en local et en CI.
