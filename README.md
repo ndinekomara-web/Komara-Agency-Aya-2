@@ -4,6 +4,40 @@ Assistante conversationnelle de Komara Agency, en application web autonome.
 Plus de Telegram : Aya tourne comme un serveur web et s'installe sur ordinateur
 et sur téléphone, comme une application classique (PWA).
 
+## Démarrage rapide
+
+```bash
+git clone https://github.com/ndinekomara-web/Komara-Agency-Aya-2.git
+cd Komara-Agency-Aya-2
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env          # puis renseigner les variables ci-dessous
+python app.py                 # http://localhost:8000
+```
+
+En production :
+
+```bash
+uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}
+```
+
+## Variables obligatoires
+
+À définir côté hébergement (Railway, Docker, VPS). Aucune n'est écrite dans le
+dépôt.
+
+| Variable | Rôle | Obligatoire |
+| --- | --- | --- |
+| `ADMIN_PIN` | Code d'accès à `/admin` (4 essais puis blocage 30 min) | Oui |
+| `APP_ACCESS_TOKEN` | Mot de passe d'accès à l'application cliente | Oui en ligne |
+| `DATABASE_URL` | PostgreSQL ; sans elle, SQLite locale | Recommandée |
+| `MEMORY_DIR` | Dossier des données locales | Non |
+| `UPLOAD_MAX_MO` | Taille maximale d'un fichier reçu (défaut 25) | Non |
+| `RAG_BACKEND` | `auto`, `keyword` ou `embed` | Non |
+| `ENABLE_API_DOCS` | `1` pour rouvrir `/api/docs` (fermé par défaut) | Non |
+| `ADMIN_ID` | IP(s) autorisées en plus du PIN | Non |
+| `LLM_LOCAL_URL`, `LLM_LOCAL_MODEL` | Modèle local Ollama, si utilisé | Non |
+
 ## Ce que fait Aya
 
 - Répond avec les fiches de `aya_seed.py` (ton d'Aya, tes prix, tunnel de vente,
@@ -129,11 +163,13 @@ Les icônes viennent de l'affiche officielle (`web/static/icons/logo-aya.png`,
 d'affiche, remplacez ces fichiers en gardant les mêmes noms, puis incrémentez
 `VERSION` dans `web/service-worker.js`.
 
-## Ce que fait Aya
+## Fonctionnement détaillé
 
 Messagerie, réponses du seed, moteur tolérant aux fautes, parcours de devis,
 photos reçues, alertes, facture PDF, statistiques, exports, anti-spam.
-Le détail des routes est dans `/docs` (FastAPI) une fois le service lancé.
+La documentation interactive FastAPI (`/api/docs`) est fermée en production :
+elle ne s'ouvre qu'avec `ENABLE_API_DOCS=1`, pour éviter d'exposer le schéma
+des routes.
 
 ## Reranker (pertinence des réponses)
 
@@ -232,6 +268,51 @@ python -m pytest tests -q
 | `chat_store.py` | Historique des conversations et demandes de devis |
 | `memory_sheets.py` | Journal Google Sheets (facultatif) |
 
+## Qualité, sécurité et CI
+
+Deux workflows tournent sur chaque `push` et chaque `pull_request` vers `main` :
+
+| Workflow | Étapes |
+| --- | --- |
+| `CI` | compilation (`compileall`), tests (`pytest`), lint bloquant (erreurs réelles), lint complet informatif |
+| `Sécurité` | CodeQL, recherche de secrets sur tout l'historique (gitleaks), `pip-audit` sur les dépendances, bandit (bloquant en sévérité haute) |
+
+En local :
+
+```bash
+python -m pytest -q
+ruff check . --select E9,F63,F7,F82
+pip-audit -r requirements.txt
+bandit -r . -x ./tests -lll
+```
+
+La branche `main` est protégée : les tests doivent passer avant toute fusion.
+
+## Branches
+
+| Branche | État |
+| --- | --- |
+| `main` | Branche de référence, seule maintenue |
+| `web-app-pwa` | Ancienne lignée, entièrement contenue dans `main` (0 commit en avance). Archivée dans le tag `archive-web-app-pwa` avant suppression : `git show archive-web-app-pwa` pour la consulter |
+
+## Versions et releases
+
+Le versionnement suit SemVer. Chaque version est un tag `vX.Y.Z` accompagné
+d'une entrée dans `CHANGELOG.md` et d'une release GitHub.
+
+```bash
+git tag -a v1.0.1 -m "Correctifs de sécurité"
+git push origin v1.0.1
+```
+
 ## Licence
 
-MIT. Voir le fichier `LICENSE`.
+MIT, copyright 2026 Komara. Voir `LICENSE`.
+
+MIT couvre le code : n'importe qui peut le réutiliser, y compris commercialement,
+en conservant la mention de copyright. Le texte de la licence ne couvre ni le nom
+Komara Agency, ni les logos, ni la base de connaissances (`knowledge_base/`,
+`aya_seed.py`), qui restent la propriété de Komara.
+
+Si le dépôt reste privé et qu'Aya est un produit commercial fermé, une licence
+propriétaire (« Tous droits réservés ») est plus cohérente que MIT.

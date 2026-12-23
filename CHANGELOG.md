@@ -1,0 +1,41 @@
+# Journal des versions
+
+Toutes les évolutions notables d'Aya sont consignées ici.
+Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement SemVer.
+
+## [1.0.0] - 2026-12-23
+
+Première version durcie, prête pour la mise en ligne.
+
+### Sécurité
+
+- Isolation des données : `/api/search` vérifie que la session appartient au
+  client (403 sinon), `/api/leads` et `/api/quotes` réservés à l'administrateur.
+- Fichiers : liste blanche d'extensions (images, pdf, doc/docx/odt/txt/rtf,
+  xls/xlsx/csv/ods, audio) et vérification du type réel par les octets
+  d'en-tête. `.exe`, `.bat`, `.html`, `.svg`, `.js`, `.sh`, archives et le reste
+  refusés en 415.
+- `/api/docs` et `/openapi.json` fermés sauf `ENABLE_API_DOCS=1`.
+- Code admin limité à 4 essais, puis 429 pendant 30 minutes.
+- Cookies `HttpOnly`, `SameSite=Lax`, `Secure` reconnu derrière le proxy.
+- Panneau admin : plus aucun `innerHTML` sur du texte venu d'un client.
+- Dépendances vulnérables corrigées : fastapi 0.168.4, starlette 1.11.2,
+  uvicorn 0.58.0, pydantic 2.14.4, python-dotenv 1.2.4, python-multipart 0.0.37.
+  `pip-audit` ne remonte plus aucune vulnérabilité connue.
+
+### Ajouté
+
+- Workflow `CI` : compilation, tests, lint bloquant puis complet.
+- Workflow `Sécurité` : CodeQL, gitleaks sur tout l'historique, pip-audit, bandit.
+- `CHANGELOG.md`, procédure de release et protection de `main`.
+- 21 tests de sécurité supplémentaires (isolation, liste blanche de fichiers).
+
+### Modifié
+
+- README : démarrage rapide, variables obligatoires, qualité et CI, branches,
+  releases.
+- Branche `web-app-pwa` archivée dans le tag `archive-web-app-pwa`.
+
+### Tests
+
+- 406 tests passent en local et en CI.
