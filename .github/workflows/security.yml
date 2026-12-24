@@ -33,12 +33,11 @@ jobs:
         with:
           fetch-depth: 0
       - name: Gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
         run: |
-          URL=$(curl -s https://api.github.com/repos/gitleaks/gitleaks/releases/latest \
-            | jq -r '.assets[] | select(.name | endswith("linux_x64.tar.gz")) | .browser_download_url' \
-            | head -1)
-          echo "telechargement: $URL"
-          curl -sSfL "$URL" | tar -xz gitleaks
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks version
           ./gitleaks detect --source . --redact --verbose
 
   dependances:
