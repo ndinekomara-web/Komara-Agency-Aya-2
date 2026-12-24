@@ -14,6 +14,7 @@ import asyncio
 import logging
 import hashlib
 import hmac
+import math
 import time
 import os
 import secrets
@@ -707,7 +708,7 @@ def _prix_valide(valeur: object) -> float:
         prix = float(valeur)
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="Prix invalide.")
-    if prix != prix or prix in (float("inf"), float("-inf")):
+    if not math.isfinite(prix):
         raise HTTPException(status_code=400, detail="Prix invalide.")
     if prix < 0 or prix >= PRIX_MAX:
         raise HTTPException(status_code=400, detail=f"Le prix doit être entre 0 et {PRIX_MAX}.")

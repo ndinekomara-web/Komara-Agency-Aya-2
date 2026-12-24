@@ -1060,7 +1060,7 @@ def _activity_phrase(text: str, sector: str) -> str:
     # « je crée / je vends / je fais / je gère X » -> « tu crées / vends / fais / gères X »
     verbs = {"crée": "crées", "cree": "crées", "vends": "vends", "vend": "vends", "fais": "fais",
              "gère": "gères", "gere": "gères", "tiens": "tiens", "propose": "proposes",
-             "produis": "produis", "organise": "organises", "propose": "proposes"}
+             "produis": "produis", "organise": "organises"}
     m = re.match(r"^je\s+(" + "|".join(verbs) + r")\s+(.+)$", clean, flags=re.I)
     if m and len(m.group(2).split()) <= 7:
         return f"Tu {verbs[m.group(1).casefold()]} {_to_second_person(m.group(2))}, c'est noté. "
