@@ -17,6 +17,7 @@ import hmac
 import time
 import os
 import secrets
+from urllib.parse import quote
 import uuid
 from config import env_float, env_int
 
@@ -112,10 +113,38 @@ RATE_LIMIT = env_int("RATE_LIMIT_PER_MINUTE", 15)
 _rate_seen: dict[str, list[float]] = {}
 
 
+def _purger_compteurs() -> None:
+    """Les dictionnaires anti-abus ne doivent jamais grossir indéfiniment."""
+    now = time.monotonic()
+    for cle, horodatages in list(_rate_seen.items()):
+        restants = [t for t in horodatages if now - t < 60]
+        if restants:
+            _rate_seen[cle] = restants
+        else:
+            _rate_seen.pop(cle, None)
+    for cle, horodatages in list(_bruteforce.items()):
+        restants = [t for t in horodatages if now - t < 3600]
+        if restants:
+            _bruteforce[cle] = restants
+        else:
+            _bruteforce.pop(cle, None)
+    for cle, fin in list(_bruteforce_bloque.items()):
+        if fin < now:
+            _bruteforce_bloque.pop(cle, None)
+    for nom, table, limite in (("_rate_seen", _rate_seen, 20000),
+                               ("_bruteforce", _bruteforce, 20000),
+                               ("_bruteforce_bloque", _bruteforce_bloque, 20000)):
+        if len(table) > limite:
+            for cle in list(table)[:limite // 2]:
+                table.pop(cle, None)
+
+
 def _rate_ok(key: str) -> bool:
     if RATE_LIMIT <= 0:
         return True
     now = time.monotonic()
+    if len(_rate_seen) > 5000:
+        _purger_compteurs()
     window = [t for t in _rate_seen.get(key, []) if now - t < 60]
     if len(window) >= RATE_LIMIT:
         _rate_seen[key] = window
@@ -176,11 +205,46 @@ class LoginRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # Accès (facultatif)
 # ---------------------------------------------------------------------------
+_ACCES_TTL = 60 * 60 * 24 * 7  # une semaine
+_sessions_acces: dict[str, float] = {}
+
+
+def _purger_sessions() -> None:
+    """Empêche les dictionnaires en mémoire de grossir sans fin."""
+    now = time.time()
+    for jeton, fin in list(_sessions_acces.items()):
+        if fin < now:
+            _sessions_acces.pop(jeton, None)
+    if len(_sessions_acces) > 5000:
+        for jeton, _ in sorted(_sessions_acces.items(), key=lambda kv: kv[1])[:1000]:
+            _sessions_acces.pop(jeton, None)
+
+
+def _nouveau_jeton_acces() -> str:
+    """Jeton aléatoire de session : le mot de passe n'est jamais dans le cookie."""
+    jeton = secrets.token_urlsafe(32)
+    _sessions_acces[jeton] = time.time() + _ACCES_TTL
+    _purger_sessions()
+    return jeton
+
+
+def _jeton_acces_valide(jeton: str) -> bool:
+    fin = _sessions_acces.get(jeton)
+    if not fin or fin < time.time():
+        _sessions_acces.pop(jeton, None)
+        return False
+    return True
+
+
 def _authorized(request: Request) -> bool:
+    """Mot de passe par en-tête (outils), ou jeton de session dans le cookie."""
     if not APP_ACCESS_TOKEN:
         return True
-    supplied = request.headers.get("x-access-token") or request.cookies.get("aya_access") or ""
-    return secrets.compare_digest(supplied, APP_ACCESS_TOKEN)
+    entete = request.headers.get("x-access-token") or ""
+    if entete and secrets.compare_digest(entete, APP_ACCESS_TOKEN):
+        return True
+    cookie = request.cookies.get("aya_access") or ""
+    return bool(cookie) and _jeton_acces_valide(cookie)
 
 
 def _est_https(request: Request) -> bool:
@@ -188,16 +252,28 @@ def _est_https(request: Request) -> bool:
     proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
     return proto == "https" or request.url.scheme == "https"
 
+# Railway (comme la plupart des plateformes) écrase X-Forwarded-For à l'entrée.
+# L'IP ne sert plus qu'à compter les essais, jamais à autoriser une action.
+_TRUST_FORWARDED = os.getenv("TRUST_FORWARDED_HEADERS", "1").strip().lower() not in ("0", "false", "non")
+
+
 def _client_ip(request: Request) -> str:
     """IP réelle du visiteur, même derrière le proxy de Railway."""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    if _TRUST_FORWARDED:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
     return (request.client.host if request.client else "") or ""
 
 
+def _cle_anti_abus(request: Request, prefixe: str) -> str:
+    """Clé de comptage : IP + navigateur, pour qu'une IP usurpée ne remette pas le compteur à zéro."""
+    navigateur = (request.cookies.get("aya_owner") or "")[:24]
+    return f"{prefixe}:{_client_ip(request)}:{navigateur}"
+
+
 def admin_ips() -> list[str]:
-    """Liste des IP autorisées (ADMIN_ID, séparées par des virgules)."""
+    """Liste d'IP déclarées : information d'exploitation, plus un droit d'accès."""
     return [ip.strip() for ip in ADMIN_ID.replace(";", ",").split(",") if ip.strip()]
 
 
@@ -206,28 +282,33 @@ ADMIN_PIN = os.getenv("ADMIN_PIN", "").strip()
 _ADMIN_TOKEN_TTL = 12 * 60 * 60  # 12 heures
 
 
-def _admin_sign(ts: str) -> str:
+def _admin_sign(ts: str, nonce: str) -> str:
     key = (ADMIN_PIN or "aya").encode("utf-8")
-    return hmac.new(key, f"aya-admin-{ts}".encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+    return hmac.new(key, f"aya-admin-{ts}-{nonce}".encode("utf-8"), hashlib.sha256).hexdigest()[:40]
 
 
 def make_admin_token() -> str:
+    """Jeton à aléa : impossible à deviner même en connaissant l'heure et le code."""
     ts = str(int(time.time()))
-    return f"{ts}.{_admin_sign(ts)}"
+    nonce = secrets.token_urlsafe(12)
+    return f"{ts}.{nonce}.{_admin_sign(ts, nonce)}"
 
 
 def valid_admin_token(token: str) -> bool:
     """Jeton signé avec le PIN : aucune base, aucun redémarrage ne le casse."""
-    if not ADMIN_PIN or not token or "." not in token:
+    if not ADMIN_PIN or not token:
         return False
-    ts, _, sig = token.partition(".")
+    morceaux = token.split(".")
+    if len(morceaux) != 3:
+        return False
+    ts, nonce, sig = morceaux
     try:
         age = time.time() - int(ts)
     except ValueError:
         return False
     if age < 0 or age > _ADMIN_TOKEN_TTL:
         return False
-    return secrets.compare_digest(sig, _admin_sign(ts))
+    return secrets.compare_digest(sig, _admin_sign(ts, nonce))
 
 
 def has_admin_token(request: Request) -> bool:
@@ -235,32 +316,37 @@ def has_admin_token(request: Request) -> bool:
     return valid_admin_token(supplied)
 
 
-def is_admin(request: Request) -> bool:
-    allowed = admin_ips()
-    return bool(allowed) and _client_ip(request) in allowed
-
-
 def require_admin(request: Request) -> None:
-    """Accès admin par PIN (3 appuis sur l'application). L'IP reste acceptée si déclarée."""
-    if has_admin_token(request):
-        if not _authorized(request):
-            raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
-        return
-    if admin_ips() and is_admin(request):
-        if not _authorized(request):
-            raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
-        return
-    if not ADMIN_PIN and not admin_ips():
-        raise HTTPException(
-            status_code=403,
-            detail="Administration désactivée : définissez ADMIN_PIN dans les variables.",
-        )
-    raise HTTPException(status_code=403, detail="Code administrateur incorrect ou expiré.")
+    """Accès admin par PIN signé UNIQUEMENT : l'IP ne donne aucun droit."""
+    if not has_admin_token(request):
+        if not ADMIN_PIN:
+            raise HTTPException(
+                status_code=403,
+                detail="Administration désactivée : définissez ADMIN_PIN dans les variables.",
+            )
+        raise HTTPException(status_code=403, detail="Code administrateur incorrect ou expiré.")
+    if not _authorized(request):
+        raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
 
 
 def require_access(request: Request) -> None:
     if not _authorized(request):
         raise HTTPException(status_code=401, detail="Accès protégé par mot de passe.")
+
+
+def _nom_sur(nom: str, defaut: str = "fichier") -> str:
+    """Nom de fichier utilisable dans un en-tête, sans retour à la ligne ni guillemet."""
+    propre = "".join(c for c in str(nom or "") if c.isprintable() and c not in '"\\/\r\n')
+    propre = propre.strip()[:120]
+    return propre or defaut
+
+
+def _disposition(nom: str, inline: bool = False) -> str:
+    """Content-Disposition robuste : nom simple + version encodée RFC 5987."""
+    propre = _nom_sur(nom)
+    enc = quote(propre, safe="")
+    type_ = "inline" if inline else "attachment"
+    return f"{type_}; filename=\"{propre}\"; filename*=UTF-8''{enc}"
 
 
 # ---------------------------------------------------------------------------
@@ -306,22 +392,22 @@ async def _demarrer_taches() -> None:
 
 @app.get("/api/health")
 def health(request: Request) -> dict:
-    """État du service. Les détails techniques (base, recherche) restent à l'admin."""
-    etat = {
-        "status": "ok",
-        "app": APP_NAME,
-        "version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:7],
-        # Visible sans etre admin : permet de savoir si les messages non compris
-        # partent vraiment a l'API externe. Aucun secret n'est expose.
-        "supabase": supabase_log.etat(),
-        "llm": {
-            "configure": llm_local.disponible(),
-            "fournisseur": llm_local.fournisseur(),
-            "modele": llm_local.etat().get("modele", ""),
-            "derniere_erreur": llm_local.etat().get("derniere_erreur", ""),
-        },
-    }
-    if has_admin_token(request) or is_admin(request):
+    """Vue publique minimale ; les diagnostics techniques restent à l'admin."""
+    etat = {"status": "ok" if db.ok() else "degraded", "app": APP_NAME}
+    if has_admin_token(request):
+        etat.update(
+            {
+                "version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:7],
+                "supabase": supabase_log.etat(),
+                "llm": {
+                    "configure": llm_local.disponible(),
+                    "fournisseur": llm_local.fournisseur(),
+                    "modele": llm_local.etat().get("modele", ""),
+                    "derniere_erreur": llm_local.etat().get("derniere_erreur", ""),
+                },
+            }
+        )
+    if has_admin_token(request):
         etat.update(
             {
                 "database": db.describe(),
@@ -344,7 +430,7 @@ def admin_pin(payload: dict, request: Request, response: Response) -> dict:
         )
     if not _authorized(request):
         raise HTTPException(status_code=401, detail="Connectez-vous d'abord à Aya.")
-    cle = "pin:" + _client_ip(request)
+    cle = _cle_anti_abus(request, "pin")
     attente = _trop_d_essais(cle, maxi=4, fenetre=900, punition=1800)
     if attente > 0:
         chat_store.add_alert("securite", "Code admin : trop d'essais", f"IP {_client_ip(request)}")
@@ -364,16 +450,25 @@ def admin_pin(payload: dict, request: Request, response: Response) -> dict:
         httponly=True,
         samesite="lax",
         secure=_est_https(request),
+        path="/",
         max_age=_ADMIN_TOKEN_TTL,
     )
-    return {"ok": True, "token": token, "expires_in": _ADMIN_TOKEN_TTL}
+    # Le jeton reste dans le cookie HttpOnly : jamais dans le JSON, jamais lisible en JS.
+    return {"ok": True, "expires_in": _ADMIN_TOKEN_TTL}
+
+
+@app.post("/api/admin/logout")
+def admin_logout(response: Response) -> dict:
+    """Ferme la session admin du navigateur."""
+    response.delete_cookie("aya_admin", path="/")
+    return {"ok": True}
 
 
 @app.post("/api/login")
 def login(payload: LoginRequest, request: Request, response: Response) -> dict:
     if not APP_ACCESS_TOKEN:
         return {"ok": True}
-    cle = "login:" + _client_ip(request)
+    cle = _cle_anti_abus(request, "login")
     attente = _trop_d_essais(cle, maxi=10, fenetre=900, punition=900)
     if attente > 0:
         chat_store.add_alert("securite", "Mot de passe : trop d'essais", f"IP {_client_ip(request)}")
@@ -387,11 +482,12 @@ def login(payload: LoginRequest, request: Request, response: Response) -> dict:
     _essai_reussi(cle)
     response.set_cookie(
         "aya_access",
-        APP_ACCESS_TOKEN,
+        _nouveau_jeton_acces(),
         httponly=True,
         samesite="lax",
         secure=_est_https(request),
-        max_age=60 * 60 * 24 * 30,
+        path="/",
+        max_age=_ACCES_TTL,
     )
     return {"ok": True}
 
@@ -498,6 +594,7 @@ def _jeton_navigateur(request: Request, response: Response) -> str:
         httponly=True,
         samesite="lax",
         secure=_est_https(request),
+        path="/",
         max_age=60 * 60 * 24 * 180,
     )
     return jeton
@@ -511,7 +608,7 @@ def _session_du_client(request: Request, response: Response, demandee: str | Non
     - Session d'un autre navigateur : on ne l'ouvre pas, on en crée une neuve.
     """
     demandee = (demandee or "").strip()
-    if has_admin_token(request) or is_admin(request):
+    if has_admin_token(request):
         return demandee or str(uuid.uuid4())
     jeton = _jeton_navigateur(request, response)
     if not demandee:
@@ -530,7 +627,7 @@ def _session_du_client(request: Request, response: Response, demandee: str | Non
 
 def _session_autorisee(request: Request, response: Response, session_id: str) -> bool:
     """Un client ne lit et n'efface que SES conversations. L'admin peut tout voir."""
-    if has_admin_token(request) or is_admin(request):
+    if has_admin_token(request):
         return True
     jeton = _jeton_navigateur(request, response)
     if chat_store.owns_session(session_id, jeton):
@@ -564,18 +661,15 @@ class KnowledgeRequest(BaseModel):
     content: str = Field(min_length=5, max_length=4000)
 
 
-@app.get("/api/admin/status")
-def admin_status(request: Request) -> dict:
-    """Permet à la page d'administration de savoir où elle en est."""
+@app.get("/api/admin/status", dependencies=[Depends(require_admin)])
+def admin_status() -> dict:
+    """État de la session admin. Aucune IP, ni celle du visiteur ni celles autorisées."""
     return {
-        "ip": _client_ip(request),
-        "allowed_ips": admin_ips(),
-        "is_admin": is_admin(request) or has_admin_token(request),
-        # On ne révèle pas si un code admin existe : inutile pour un visiteur, utile à un attaquant.
-        "pin_configured": bool(ADMIN_PIN) if has_admin_token(request) or is_admin(request) else None,
+        "is_admin": True,
+        "pin_configured": bool(ADMIN_PIN),
         "auth_required": bool(APP_ACCESS_TOKEN),
         # Modèle local : état seul, aucun secret (l'adresse et le jeton restent côté Railway).
-        "llm_local": llm_local.etat() if (is_admin(request) or has_admin_token(request)) else None,
+        "llm_local": llm_local.etat(),
     }
 
 
@@ -600,6 +694,28 @@ def admin_delete_knowledge(entry_id: int) -> dict:
     return {"removed": removed}
 
 
+STATUTS_COMMANDE = {
+    "en_attente", "confirme", "en_cours", "livre", "annule", "rembourse",
+    "paye", "cloture", "nouveau", "relance", "termine",
+}
+PRIX_MAX = 1_000_000
+
+
+def _prix_valide(valeur: object) -> float:
+    """Prix sûr : fini, positif, borné, deux décimales maximum."""
+    try:
+        prix = float(valeur)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Prix invalide.")
+    if prix != prix or prix in (float("inf"), float("-inf")):
+        raise HTTPException(status_code=400, detail="Prix invalide.")
+    if prix < 0 or prix >= PRIX_MAX:
+        raise HTTPException(status_code=400, detail=f"Le prix doit être entre 0 et {PRIX_MAX}.")
+    if round(prix, 2) != prix:
+        raise HTTPException(status_code=400, detail="Deux décimales maximum.")
+    return prix
+
+
 @app.get("/api/catalogue", dependencies=[Depends(require_access)])
 def public_catalogue() -> dict:
     """Offres et prix publics (aucune donnée client)."""
@@ -616,8 +732,53 @@ def admin_order_status(order_id: int, payload: dict) -> dict:
     status = str(payload.get("status", "")).strip()
     if not status:
         raise HTTPException(status_code=400, detail="Statut manquant.")
+    if status not in STATUTS_COMMANDE:
+        raise HTTPException(
+            status_code=400,
+            detail="Statut inconnu. Valeurs acceptées : " + ", ".join(sorted(STATUTS_COMMANDE)),
+        )
     catalogue.set_order_status(order_id, status)
     return {"ok": True, "status": status}
+
+
+@app.get("/api/admin/clients", dependencies=[Depends(require_admin)])
+def admin_clients(limit: int = 100) -> dict:
+    """Clients appris par Aya (réservé à l'équipe)."""
+    profils = client_memory.all_profiles(max(1, min(limit, 300)))
+    clients = [
+        {
+            "session_id": p.get("session_id", ""),
+            "name": p.get("name") or "Sans nom",
+            "service": p.get("service") or "—",
+            "stage": p.get("stage") or "—",
+            "phone": p.get("phone") or "",
+            "turns": p.get("turns") or 0,
+        }
+        for p in profils
+    ]
+    return {"clients": clients}
+
+
+@app.get("/api/admin/orders/{order_id}/invoice.pdf", dependencies=[Depends(require_admin)])
+def admin_order_invoice(order_id: int):
+    """Facture d'une COMMANDE (le devis a sa propre route)."""
+    rows = [o for o in catalogue.orders(500) if int(o["id"]) == order_id]
+    if not rows:
+        raise HTTPException(status_code=404, detail="Commande introuvable.")
+    commande = rows[0]
+    pdf = invoices.build_quote_pdf(
+        reference=f"CMD-{order_id:05d}",
+        service=commande.get("summary", ""),
+        budget=str(commande.get("total", "")),
+        created_at=commande.get("created_at"),
+        deposit_link=os.getenv("DEPOSIT_LINK", "").strip(),
+        contact=os.getenv("CONTACT_PHONE") or os.getenv("KOMARA_WHATSAPP", ""),
+    )
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": _disposition(f"facture-commande-{order_id}.pdf", inline=True)},
+    )
 
 
 @app.get("/api/admin/products", dependencies=[Depends(require_admin)])
@@ -630,10 +791,7 @@ def admin_add_product(payload: dict) -> dict:
     name = str(payload.get("name", "")).strip()
     if not name:
         raise HTTPException(status_code=400, detail="Nom manquant.")
-    try:
-        price = float(payload.get("price", 0))
-    except (TypeError, ValueError):
-        raise HTTPException(status_code=400, detail="Prix invalide.")
+    price = _prix_valide(payload.get("price", 0))
     product_id = catalogue.add_product(
         str(payload.get("category", "Service")).strip() or "Service",
         name,
@@ -646,10 +804,7 @@ def admin_add_product(payload: dict) -> dict:
 @app.patch("/api/admin/products/{product_id}", dependencies=[Depends(require_admin)])
 def admin_update_product(product_id: int, payload: dict) -> dict:
     if "price" in payload:
-        try:
-            catalogue.update_price(product_id, float(payload["price"]))
-        except (TypeError, ValueError):
-            raise HTTPException(status_code=400, detail="Prix invalide.")
+        catalogue.update_price(product_id, _prix_valide(payload["price"]))
     return {"ok": True}
 
 
@@ -744,12 +899,11 @@ def my_upload(upload_id: int, session_id: str = ""):
     content_type = row.get("content_type") or "application/octet-stream"
     # Images et vidéos s'affichent dans la page ; le reste se télécharge.
     visible = content_type.startswith(("image/", "video/"))
-    disposition = "inline" if visible else "attachment"
     return Response(
         content=row["data"],
         media_type=content_type,
         headers={
-            "Content-Disposition": f'{disposition}; filename="{row["filename"]}"',
+            "Content-Disposition": _disposition(row["filename"], inline=visible),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, max-age=3600",
         },
@@ -777,7 +931,7 @@ def admin_upload(upload_id: int):
     return Response(
         content=row["data"],
         media_type=row.get("content_type") or "application/octet-stream",
-        headers={"Content-Disposition": f'inline; filename="{row["filename"]}"'},
+        headers={"Content-Disposition": _disposition(row["filename"], inline=True)},
     )
 
 
@@ -845,9 +999,17 @@ def admin_export(kind: str):
         rows, header = chat_store.leads(500), ["id", "phone", "note", "created_at"]
     else:
         raise HTTPException(status_code=404, detail="Export inconnu (quotes ou leads).")
+    def cellule(valeur: object) -> str:
+        """Une cellule qui commence par = + - @ est une formule Excel : on la neutralise."""
+        texte = str(valeur if valeur is not None else "").replace(";", ",").replace("\n", " ")
+        texte = texte.replace("\r", " ")
+        if texte[:1] in ("=", "+", "-", "@", "\t"):
+            texte = "'" + texte
+        return texte
+
     lines = [";".join(header)]
     for row in rows:
-        lines.append(";".join(str(row.get(key, "")).replace(";", ",") for key in header))
+        lines.append(";".join(cellule(row.get(key, "")) for key in header))
     return Response(
         content="\ufeff" + "\n".join(lines),
         media_type="text/csv; charset=utf-8",
@@ -904,17 +1066,34 @@ def rdv_slots() -> dict:
 
 
 @app.post("/api/appointments", dependencies=[Depends(require_access)])
-def rdv_creer(payload: dict) -> dict:
-    session = str(payload.get("session_id", "")) or "anonyme"
+def rdv_creer(payload: dict, request: Request, response: Response) -> dict:
+    demandee = str(payload.get("session_id", "")).strip()
+    if demandee and not _session_autorisee(request, response, demandee):
+        raise HTTPException(status_code=403, detail="Session inconnue.")
+    session = _session_du_client(request, response, demandee) or "anonyme"
     slot = str(payload.get("slot", ""))
     if not slot or slot not in appointments.slots():
         raise HTTPException(status_code=400, detail="Créneau indisponible.")
     profile = client_memory.get(session)
-    return appointments.reserver(session, slot, profile)
+    resultat = appointments.reserver(session, slot, profile)
+    if resultat.get("pris"):
+        raise HTTPException(status_code=409, detail="Ce créneau vient d'être réservé.")
+    return resultat
 
 
 @app.get("/api/track", dependencies=[Depends(require_access)])
-def suivi(reference: str = "", phone: str = "") -> dict:
+def suivi(request: Request, reference: str = "", phone: str = ""):
+    """Suivi de commande : il faut la référence ET le téléphone, et pas d'énumération."""
+    cle = _cle_anti_abus(request, "track")
+    if _trop_d_essais(cle, maxi=20, fenetre=600, punition=600) > 0:
+        raise HTTPException(status_code=429, detail="Trop de recherches. Réessaie plus tard.")
+    reference = reference.strip()
+    phone = phone.strip()
+    if not reference or not phone:
+        raise HTTPException(
+            status_code=400,
+            detail="Donne la référence de commande ET le numéro utilisé pour commander.",
+        )
     return {"reply": tracking.reponse(reference, phone)}
 
 
@@ -947,9 +1126,11 @@ def list_quotes(limit: int = 50) -> dict:
 
 
 @app.post("/api/language", dependencies=[Depends(require_access)])
-def set_language(payload: SessionRequest) -> dict:
+def set_language(payload: SessionRequest, request: Request, response: Response) -> dict:
     if payload.lang not in SUPPORTED_LANGUAGES:
         raise HTTPException(status_code=400, detail="Langue non supportée.")
+    if not _session_autorisee(request, response, payload.session_id):
+        raise HTTPException(status_code=403, detail="Session inconnue.")
     change_language(payload.session_id, payload.lang)
     return {"lang": payload.lang, "current": get_language(payload.session_id)}
 
@@ -1000,24 +1181,10 @@ def service_worker():
 
 @app.get("/admin", include_in_schema=False)
 def admin_page(request: Request):
-    """Page d'administration, réservée aux IP déclarées dans ADMIN_ID."""
-    if not admin_ips():
+    """Page d'administration : accessible seulement avec un jeton admin signé."""
+    if not has_admin_token(request):
         return JSONResponse(
-            {
-                "detail": "Administration désactivée.",
-                "comment": "Ajoutez la variable ADMIN_ID avec votre adresse IP dans Railway.",
-                "votre_ip": _client_ip(request),
-            },
-            status_code=403,
-        )
-    if not is_admin(request):
-        return JSONResponse(
-            {
-                "detail": "Cette adresse IP n'est pas autorisée à administrer Aya.",
-                "votre_ip": _client_ip(request),
-                "ip_autorisee": admin_ips(),
-                "comment": "Mettez à jour ADMIN_ID avec l'IP affichée ci-dessus.",
-            },
+            {"detail": "Accès administrateur : saisis le code depuis l'application."},
             status_code=403,
         )
     return FileResponse(WEB_DIR / "admin.html", headers={"Cache-Control": "no-cache"})

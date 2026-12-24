@@ -23,6 +23,11 @@ def test_health_dit_si_l_api_externe_est_configuree():
     from fastapi.testclient import TestClient
     import app as A
 
-    etat = TestClient(A.app).get("/api/health").json()
-    assert "llm" in etat
-    assert isinstance(etat["llm"]["configure"], bool)
+    # le détail LLM n'est plus public : il faut le code admin
+    public = TestClient(A.app).get("/api/health").json()
+    assert "llm" not in public
+    client = TestClient(A.app)
+    A.ADMIN_PIN = "8642"
+    client.post("/api/admin/pin", json={"pin": "8642"})
+    etat = client.get("/api/health").json()
+    assert "llm" in etat and isinstance(etat["llm"]["configure"], bool)

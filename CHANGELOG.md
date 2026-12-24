@@ -3,6 +3,35 @@
 Toutes les évolutions notables d'Aya sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement SemVer.
 
+## [1.1.0] - 2026-12-24
+
+### Sécurité (audit du 24 décembre)
+
+- Admin : le PIN signé est le seul chemin d'accès. `X-Forwarded-For` et `ADMIN_ID`
+  ne donnent plus aucun droit, même usurpés.
+- Page `/admin` et `/api/admin/status` fermées sans jeton ; plus aucune adresse IP
+  renvoyée par l'API.
+- Jeton admin à aléa (horodatage + nonce) et jamais renvoyé en JSON : il reste
+  dans le cookie `HttpOnly`.
+- Cookies `aya_access` : jeton de session aléatoire côté serveur, le mot de passe
+  n'est plus stocké dans le navigateur. `Path=/`, `HttpOnly`, `SameSite=Lax`,
+  `Secure` derrière proxy.
+- Propriété de session vérifiée sur `/api/appointments` et `/api/language` (403).
+- `/api/track` exige la référence ET le téléphone, avec limitation d'essais (429).
+- Rendez-vous atomiques : index unique sur `slot_iso`, doublon refusé.
+- `/api/health` public réduit à `ok` / `degraded` ; diagnostics réservés à l'admin.
+- Compteurs anti-abus purgés automatiquement (mémoire bornée).
+- Noms de fichiers neutralisés (`Content-Disposition` RFC 5987).
+- Export CSV : formules Excel neutralisées (`=`, `+`, `-`, `@`).
+- Prix contrôlés (0 à 1 000 000, deux décimales, pas de NaN ni d'infini) et
+  statuts de commande sur liste blanche.
+- Nouvel endpoint `/api/admin/clients` et facture de commande
+  `/api/admin/orders/{id}/invoice.pdf`.
+
+### Tests
+
+- 438 tests, dont 23 nouveaux qui prouvent chaque point ci-dessus.
+
 ## [1.0.0] - 2026-12-23
 
 Première version durcie, prête pour la mise en ligne.

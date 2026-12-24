@@ -19,6 +19,8 @@ _PG = [
         id BIGSERIAL PRIMARY KEY, session_id TEXT, name TEXT, phone TEXT, service TEXT,
         slot_iso TEXT, status TEXT, created_at DOUBLE PRECISION
     )""",
+    """CREATE UNIQUE INDEX IF NOT EXISTS idx_rdv_slot ON appointments (slot_iso)""",
+    """CREATE UNIQUE INDEX IF NOT EXISTS idx_rdv_slot ON appointments (slot_iso)""",
     """CREATE TABLE IF NOT EXISTS backups (
         id BIGSERIAL PRIMARY KEY, created_at DOUBLE PRECISION, size INT, data BYTEA
     )""",

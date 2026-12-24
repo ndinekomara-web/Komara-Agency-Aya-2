@@ -107,7 +107,11 @@ def test_health_expose_l_etat_supabase_sans_secret():
     from fastapi.testclient import TestClient
     import app as A
 
-    etat = TestClient(A.app).get("/api/health").json()
+    client = TestClient(A.app)
+    assert "supabase" not in client.get("/api/health").json()
+    A.ADMIN_PIN = "8642"
+    client.post("/api/admin/pin", json={"pin": "8642"})
+    etat = client.get("/api/health").json()
     assert "supabase" in etat and "configure" in etat["supabase"]
 
 

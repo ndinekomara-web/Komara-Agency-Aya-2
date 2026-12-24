@@ -31,8 +31,9 @@ def test_prise_de_rdv_ne_plante_plus():
 
 def test_sante_ne_revele_pas_le_details_techniques():
     corps = client.get("/api/health").json()
-    assert corps["status"] == "ok" and corps["version"]
-    assert "database" not in corps and "rag" not in corps and "store" not in corps
+    assert corps["status"] == "ok"
+    for detail in ("version", "database", "rag", "store", "supabase", "llm"):
+        assert detail not in corps, detail
 
 
 def test_catalogue_exige_le_mot_de_passe():

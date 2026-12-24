@@ -242,9 +242,10 @@
   async function loadStatus() {
     try {
       const data = await api("/api/admin/status");
-      $("ip").textContent = data.ip || "inconnue";
-      $("allowed").textContent = data.allowed_ips.length ? data.allowed_ips.join(", ") : "aucune";
-      $("who").textContent = (data.is_admin ? "Accès admin ouvert" : "Accès admin fermé") + " · IP " + (data.ip || "?");
+      // Plus aucune adresse IP : la session admin suffit.
+      $("ip").textContent = data.is_admin ? "session admin active" : "session fermée";
+      $("allowed").textContent = data.pin_configured ? "code admin configuré" : "aucun code admin";
+      $("who").textContent = data.is_admin ? "Accès admin ouvert" : "Accès admin fermé";
     } catch (_) {}
   }
 
@@ -319,7 +320,7 @@
         meta.textContent = (o.customer || "\u2014") + " \u00b7 " + (o.address || "\u2014") + " \u00b7 " + when;
         li.append(head, body, meta);
         const invoice = document.createElement("a");
-        invoice.href = "/api/quotes/" + o.id + "/invoice.pdf";
+        invoice.href = "/api/admin/orders/" + o.id + "/invoice.pdf";
         invoice.className = "btn small";
         invoice.textContent = "Facture PDF";
         li.appendChild(invoice);
