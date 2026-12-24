@@ -35,10 +35,10 @@ def test_sans_code_l_admin_reste_ferme(client):
 def test_jeton_expire_est_refuse(monkeypatch):
     monkeypatch.setattr(aya, "ADMIN_PIN", "4821")
     vieux = str(int(time.time()) - 13 * 60 * 60)
-    assert aya.valid_admin_token(f"{vieux}.{aya._admin_sign(vieux)}") is False
+    assert aya.valid_admin_token(f"{vieux}.{aya._admin_sign(vieux, 'nonce')}") is False
 
 
 def test_jeton_falsifie_est_refuse(monkeypatch):
     monkeypatch.setattr(aya, "ADMIN_PIN", "4821")
     ts = str(int(time.time()))
-    assert aya.valid_admin_token(f"{ts}.{'0' * 40}") is False
+    assert aya.valid_admin_token(f"{ts}.{aya._admin_sign(ts, 'nonce')}") is False

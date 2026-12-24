@@ -53,9 +53,9 @@ def test_pin_juste_ouvre_ladmin(client):
     client.post("/api/login", json={"token": "motdepasse-test"})
     r = client.post("/api/admin/pin", json={"pin": "8642"})
     assert r.status_code == 200 and r.json()["ok"] is True
-    # le jeton reçu donne accès
-    jeton = r.json()["token"]
-    assert client.get("/api/admin/knowledge", headers={"x-admin-token": jeton}).status_code == 200
+    # le jeton ne sort JAMAIS en JSON : il vit dans le cookie HttpOnly
+    assert "token" not in r.json()
+    assert client.get("/api/admin/knowledge").status_code == 200
 
 
 def test_routes_admin_refusees_sans_jeton(client):
@@ -70,9 +70,13 @@ def test_chat_refuse_sans_acces(client):
 
 def test_etat_admin_ne_revele_pas_si_un_code_existe(client):
     client.post("/api/login", json={"token": "motdepasse-test"})
+    # sans jeton admin : aucune information, même pas l'existence d'un code
+    assert client.get("/api/admin/status").status_code == 403
+    # avec le code : l'état est là, mais sans aucune adresse IP
+    client.post("/api/admin/pin", json={"pin": "8642"})
     data = client.get("/api/admin/status").json()
-    assert data["is_admin"] is False
-    assert data["pin_configured"] is None
+    assert data["is_admin"] is True
+    assert "ip" not in data and "allowed_ips" not in data
 
 
 def test_entetes_de_securite(client):

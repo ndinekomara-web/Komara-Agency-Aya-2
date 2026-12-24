@@ -26,14 +26,26 @@ def test_no_telegram_dependency():
             assert token not in content, f"{token} encore présent dans {path.name}"
 
 
+def _devenir_admin(c):
+    """Ouvre une session admin par le code signé (plus aucune confiance à l'IP)."""
+    aya.ADMIN_PIN = "8642"
+    if aya.APP_ACCESS_TOKEN:
+        c.post("/api/login", json={"token": aya.APP_ACCESS_TOKEN})
+    assert c.post("/api/admin/pin", json={"pin": "8642"}).status_code == 200
+
+
+def _quitter_admin(c):
+    c.post("/api/admin/logout")
+
+
 def test_health():
     """Public : l'état et la version. Le détail technique (base, recherche) reste à l'admin."""
     response = client.get("/api/health")
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["version"]
-    for secret in ("rag", "database", "database_stats", "store", "auth"):
+    # le public ne voit que l'état : ni version, ni base, ni recherche
+    for secret in ("version", "rag", "database", "database_stats", "store", "auth", "supabase", "llm"):
         assert secret not in body, f"{secret} ne doit pas être public"
 
 
@@ -132,11 +144,11 @@ def test_devis_flow_is_reachable_and_recorded():
     step4 = client.post("/api/chat", json={"message": "oui", "session_id": session}).json()
     assert ("noté" in step4["reply"].lower()) or ("24h" in step4["reply"])
 
-    aya.ADMIN_ID = "testclient"
+    _devenir_admin(client)
     try:
         quotes = client.get("/api/quotes").json()["quotes"]
     finally:
-        aya.ADMIN_ID = ""
+        _quitter_admin(client)
     assert any(q["service"] == "Bot WhatsApp" and q["budget"] == "150 euros" for q in quotes)
 
 
@@ -147,16 +159,15 @@ def test_quote_intent_does_not_hijack_price_question():
 
 
 def test_admin_disabled_by_default():
-    aya.ADMIN_ID = ""
-    try:
-        assert client.get("/admin").status_code == 403
-        assert client.get("/api/admin/status").json()["allowed_ips"] == []
-    finally:
-        aya.ADMIN_ID = ""
+    """Sans jeton admin, la page et l'état admin sont fermés."""
+    _quitter_admin(client)
+    assert client.get("/admin").status_code == 403
+    assert client.get("/api/admin/status").status_code == 403
 
 
-def test_admin_by_ip_can_add_knowledge():
-    aya.ADMIN_ID = "testclient"  # hôte vu par le client de test
+def test_admin_par_pin_peut_ajouter_connaissance():
+    """L'accès admin passe par le code signé, plus par l'IP."""
+    _devenir_admin(client)
     try:
         page = client.get("/admin")
         assert page.status_code == 200 and "Administration" in page.text
@@ -178,17 +189,17 @@ def test_admin_by_ip_can_add_knowledge():
         entry_id = next(e["id"] for e in entries if e["title"] == "Livraison Conakry")
         assert client.delete(f"/api/admin/knowledge/{entry_id}").json()["removed"] == 1
     finally:
-        aya.ADMIN_ID = ""
+        _quitter_admin(client)
 
 
-def test_admin_rejects_foreign_ip():
+def test_admin_ignore_une_ip_usurpee():
+    """Même en se déclarant sur l'IP autorisée via X-Forwarded-For, aucun accès sans code."""
     aya.ADMIN_ID = "41.140.12.34"
     try:
-        denied = client.get("/api/admin/status", headers={"X-Forwarded-For": "8.8.8.8"})
-        assert denied.json()["is_admin"] is False
-        assert client.get("/admin", headers={"X-Forwarded-For": "8.8.8.8"}).status_code == 403
-        allowed = client.get("/api/admin/status", headers={"X-Forwarded-For": "41.140.12.34"})
-        assert allowed.json()["is_admin"] is True
+        entetes = {"X-Forwarded-For": "41.140.12.34"}
+        assert client.get("/admin", headers=entetes).status_code == 403
+        assert client.get("/api/admin/status", headers=entetes).status_code == 403
+        assert client.get("/api/admin/knowledge", headers=entetes).status_code == 403
     finally:
         aya.ADMIN_ID = ""
 
@@ -219,7 +230,7 @@ def test_delay_applied_in_chat(monkeypatch):
 
 
 def test_alert_on_quote_and_phone_and_unanswered():
-    aya.ADMIN_ID = "testclient"
+    _devenir_admin(client)
     try:
         for message in ("devis", "1", "300 euros", "oui"):
             client.post("/api/chat", json={"message": message, "session_id": "alert-1"})
@@ -236,11 +247,11 @@ def test_alert_on_quote_and_phone_and_unanswered():
         stats = client.get("/api/admin/analytics").json()
         assert stats["quotes"] >= 1 and stats["leads"] >= 1
     finally:
-        aya.ADMIN_ID = ""
+        _quitter_admin(client)
 
 
 def test_invoice_pdf_and_csv_exports():
-    aya.ADMIN_ID = "testclient"
+    _devenir_admin(client)
     try:
         quotes = client.get("/api/quotes").json()["quotes"]
         quote_id = quotes[0]["id"]
@@ -254,11 +265,11 @@ def test_invoice_pdf_and_csv_exports():
         csv_leads = client.get("/api/admin/export/leads.csv")
         assert csv_leads.status_code == 200 and "phone" in csv_leads.text
     finally:
-        aya.ADMIN_ID = ""
+        _quitter_admin(client)
 
 
 def test_upload_and_search_and_delete():
-    aya.ADMIN_ID = "testclient"
+    _devenir_admin(client)
     try:
         sent = client.post(
             "/api/upload",
@@ -274,7 +285,7 @@ def test_upload_and_search_and_delete():
         assert found
         assert client.delete(f"/api/message/{found[0]['id']}", params={"session_id": "up-1"}).json()["removed"] == 1
     finally:
-        aya.ADMIN_ID = ""
+        _quitter_admin(client)
 
 
 def test_rate_limit_blocks_flood():

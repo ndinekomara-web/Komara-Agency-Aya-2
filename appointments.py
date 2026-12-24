@@ -95,16 +95,30 @@ def lisible(iso: str) -> str:
 
 
 def reserver(session_id: str, slot_iso: str, profile: dict[str, Any]) -> dict[str, Any]:
-    """Enregistre le rendez-vous et prévient Ndine."""
+    """Enregistre le rendez-vous de façon atomique et prévient Ndine.
+
+    L'index unique sur slot_iso tranche en base : deux clients qui cliquent en même
+    temps ne peuvent pas obtenir le même créneau, le second reçoit {"pris": True}.
+    """
     extras.init()
     nom = profile.get("name", "")
     tel = profile.get("phone", "")
     service = profile.get("service", "")
-    extras.db.run(
-        "INSERT INTO appointments (session_id, name, phone, service, slot_iso, status, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (session_id, nom, tel, service, slot_iso, "confirme", extras.now()),
+    deja = extras.db.run(
+        "SELECT id FROM appointments WHERE slot_iso = ? AND status <> ?",
+        (slot_iso, "annule"),
     )
+    if deja:
+        return {"pris": True, "slot": slot_iso}
+    try:
+        extras.db.run(
+            "INSERT INTO appointments (session_id, name, phone, service, slot_iso, status, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (session_id, nom, tel, service, slot_iso, "confirme", extras.now()),
+        )
+    except Exception:
+        # Course perdue : l'index unique a refusé le doublon.
+        return {"pris": True, "slot": slot_iso}
     rdv_id = extras.last_id("appointments")
     chat_store.add_alert(
         "rdv",

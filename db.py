@@ -174,6 +174,15 @@ def _sqlite_local() -> sqlite3.Connection:
     return connection
 
 
+def ok() -> bool:
+    """La base repond-elle ? Utilise par /api/health sans rien reveler."""
+    try:
+        run("SELECT 1 AS ok")
+        return True
+    except Exception:
+        return False
+
+
 def stats() -> dict:
     """État du pool, visible dans /api/health."""
     if backend() != "postgres":

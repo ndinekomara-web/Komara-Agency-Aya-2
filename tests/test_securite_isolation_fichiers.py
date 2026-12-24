@@ -36,8 +36,10 @@ def client(monkeypatch):
 
 
 def _admin(c: TestClient, monkeypatch) -> None:
-    """Donne le jeton admin au client de test (comme le ferait l'équipe)."""
-    monkeypatch.setattr(aya, "ADMIN_ID", "testclient")
+    """Ouvre une session admin par le code signé (l'IP ne donne plus aucun droit)."""
+    monkeypatch.setattr(aya, "ADMIN_PIN", "8642")
+    reponse = c.post("/api/admin/pin", json={"pin": "8642"})
+    assert reponse.status_code == 200, reponse.text
 
 
 # ---------------------------------------------------------------- point 4
