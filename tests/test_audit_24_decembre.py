@@ -9,7 +9,6 @@ from fastapi.testclient import TestClient
 
 import app as aya
 import appointments
-import catalogue
 
 
 @pytest.fixture()
@@ -200,10 +199,8 @@ def test_facture_de_commande_existe(client, monkeypatch):
 # ---------------------------------------------------------------- 10. noms de fichiers
 def test_nom_de_fichier_dangereux_ne_casse_pas_len_tete(client):
     _admin(client)
-    from files_kind import verifier  # noqa: F401  (garde l'import explicite)
 
     nom = 'evil";\r\nX-Injected: 1\r\n".png'
-    assert aya._disposition(nom) == aya._disposition(nom)
     entete = aya._disposition(nom)
     assert "\r" not in entete and "\n" not in entete
     assert entete.count('"') == 2, entete
