@@ -16,8 +16,8 @@ def normalize_text(text: str) -> str:
 # Corrections orthographiques courantes (FR + AFrique + SMS)
 COMMON_FIXES = {
     # Salutations
-    "bonjor": "bonjour", "bonjur": "bonjour", "bjr": "bonjour", "bjr": "bonjour",
-    "bonsoir": "bonsoir", "bsr": "bonsoir", "bsr": "bonsoir",
+    "bonjor": "bonjour", "bonjur": "bonjour", "bjr": "bonjour",
+    "bonsoir": "bonsoir", "bsr": "bonsoir",
     "salut": "salut", "slt": "salut", "coucou": "salut", "cc": "salut",
     "salam": "salam", "salamalikoum": "salam", "salmaalikum": "salam",
     "bonjours": "bonjour", "bonsoirs": "bonsoir",
@@ -73,7 +73,7 @@ COMMON_FIXES = {
     "instagram": "instagram", "insta": "instagram",
     "garantie": "garantie", "garanti": "garantie",
     "securite": "securite", "sécurité": "securite", "securiter": "securite",
-    "support": "support", "supor": "support", "supor": "support",
+    "support": "support", "supor": "support",
     "pourquoi": "pourquoi", "pourkoi": "pourquoi", "pk": "pourquoi",
     "langue": "langue", "langues": "langue",
     "vocal": "vocal", "voix": "vocal",
@@ -92,7 +92,7 @@ COMMON_FIXES = {
     "biz": "bisou", "bisous": "bisou",
     "nrv": "nerve", "re1": "rien", "ri1": "rien",
     "koi": "quoi", "koif": "quoi",
-    "tkt": "t inquiete", "tkt": "t inquiete",
+    "tkt": "t inquiete",
     "c": "c",  # identite : PHRASE_FIXES gere deja "c koi"/"c quoi" (sinon double "est") "cé": "c est",
     "c est": "c est", "c'est": "c est", "cest": "c est",  # cle vivante: apostrophe deja supprimee avant lookup
     "vi": "viande", "viande": "viande",
