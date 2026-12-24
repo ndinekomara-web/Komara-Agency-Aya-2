@@ -63,12 +63,12 @@ def _strip_accents(text: str) -> str:
 
 # Langage SMS et abréviations relevés dans les vraies conversations.
 _SMS = {
-    "slt": "salut", "slt": "salut", "bjr": "bonjour", "bsr": "bonsoir",
+    "slt": "salut", "bjr": "bonjour", "bsr": "bonsoir",
     "kel": "quel", "kelle": "quelle", "ke": "que", "ki": "qui", "koi": "quoi",
     "comb1": "combien", "cb": "combien", "pri": "prix", "pris": "prix",
     "jve": "je veux", "jveux": "je veux", "jsuis": "je suis", "jai": "j ai",
     "bcp": "beaucoup", "pcq": "parce que", "pk": "pourquoi", "stp": "s il te plait",
-    "svp": "s il vous plait", "cv": "ca va", "mrc": "merci", "slt": "salut",
+    "svp": "s il vous plait", "cv": "ca va", "mrc": "merci",
     "dmd": "demande", "info": "information", "infos": "informations",
 }
 
