@@ -98,7 +98,7 @@ Le dépôt est prêt : `railway.json` fixe la commande de démarrage et la sonde
 de santé (`/api/health`).
 
 1. Sur [railway.app](https://railway.app), **New Project → Deploy from GitHub repo**,
-   puis choisissez `Komara-Agency-Aya-Web`.
+   puis choisissez `Komara-Agency-Aya-2`.
 
    > La commande de démarrage est `python app.py` : l'application lit elle-même
    > la variable `PORT`. N'utilisez pas `uvicorn --port $PORT` dans Railway,
