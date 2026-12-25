@@ -3,6 +3,21 @@
 Toutes les évolutions notables d'Aya sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement SemVer.
 
+## [1.2.2] - 2026-12-25
+
+### Un test qui démarre vraiment l'application
+
+- `tests/test_demarrage_reel.py` lance `python app.py` comme Railway, sur un port
+  libre, attend `/api/health` (45 s maximum), puis arrête le groupe de processus
+  en SIGTERM et vérifie qu'il s'est bien arrêté.
+- Toutes les intégrations sont neutralisées par des valeurs factices de CI :
+  aucune clé réelle, base SQLite locale, port LLM fermé.
+- Le test échoue si le port ne répond pas, si le serveur s'arrête seul, si le
+  module manque ou si le port est déjà pris. Vérifié en le pointant sur un port
+  fermé : il lève bien « /api/health n'a pas répondu ».
+- Couvre le seul chemin que les autres tests ne touchaient pas : le point
+  d'entrée de production (`if __name__ == "__main__"` -> uvicorn sur `$PORT`).
+
 ## [1.2.1] - 2026-12-25
 
 ### Interface mobile lisible sans zoom
