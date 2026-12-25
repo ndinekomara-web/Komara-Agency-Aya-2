@@ -20,7 +20,7 @@ def test_seed_loaded():
 def test_prices_come_from_seed():
     reply = ask("quels sont vos tarifs")["reply"]
     low = reply.lower()
-    assert "logo" in low and "50" in reply and "affiche" in low and "30" in reply
+    assert "logo" in low and "41" in reply and "affiche" in low and "42" in reply
 
 
 def test_real_user_messages_from_screenshot():
@@ -57,13 +57,21 @@ def test_unknown_still_polite():
 
 
 def test_prices_can_be_changed_by_env(monkeypatch):
+    """Le prix suit la variable, et sans variable Aya ne donne aucun chiffre."""
     import importlib
 
     monkeypatch.setenv("PRICE_LOGO", "75 €")
     importlib.reload(aya_seed)
     seed_engine.reload()
     assert "75 €" in seed_engine.find_answer("prix")["answer"]
+
     monkeypatch.delenv("PRICE_LOGO")
+    importlib.reload(aya_seed)
+    seed_engine.reload()
+    assert "sur devis" in seed_engine.find_answer("prix")["answer"]
+
+    # On remet la grille de test : le module ne doit pas rester dans cet etat.
+    monkeypatch.setenv("PRICE_LOGO", "41 €")
     importlib.reload(aya_seed)
     seed_engine.reload()
 
@@ -71,13 +79,13 @@ def test_prices_can_be_changed_by_env(monkeypatch):
 def test_official_prices_everywhere():
     """Les prix du site officiel, partout, et un prix par service."""
     grid = ask("tarifs", session="p-grid")["reply"]
-    assert "250" in grid and "site vitrine" in grid.lower()
+    assert "43" in grid and "site vitrine" in grid.lower()
 
     site = ask("combien coûte un site vitrine", session="p-site")["reply"]
-    assert "250" in site and "Logo seul" not in site
+    assert "43" in site and "Logo seul" not in site
 
     logo = ask("prix d'un logo", session="p-logo")["reply"]
-    assert "50" in logo and "250" not in logo
+    assert "41" in logo and "43" not in logo
 
 
 def test_no_invented_discount():

@@ -85,7 +85,7 @@ def test_une_question_sans_fiche_recueille_la_reponse_du_modele(faux_modele, say
 def test_le_modele_recoit_la_grille_et_la_langue(faux_modele, say):
     say("Do you also build online shops for restaurants ?", "llm-2")
     contenu = " ".join(m["content"] for m in _FauxModele.derniere_requete["messages"])
-    assert "250" in contenu and "100" in contenu, contenu
+    assert "43" in contenu and "46" in contenu, contenu
     assert "anglais" in contenu
 
 
@@ -165,7 +165,7 @@ def test_un_service_qui_n_existe_pas_est_refuse(faux_modele):
 
 def test_une_reponse_sur_nos_services_passe(faux_modele):
     import llm_local
-    _FauxModele.reponse = "Un site web, c'est 250 €. Tu veux une vitrine ou une boutique ?"
+    _FauxModele.reponse = "Un site web, c'est 43 €. Tu veux une vitrine ou une boutique ?"
     assert llm_local.demander("Combien un site ?", "fr", {}) is not None
 
 
