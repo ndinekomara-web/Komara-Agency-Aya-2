@@ -265,7 +265,7 @@ def fuzzy_match(word1: str, word2: str, threshold: float = 0.75) -> bool:
     if word1 == word2:
         return True
     if len(word1) < 3 or len(word2) < 3:
-        return word1 == word2
+        return False
 
     # Ancre: la premiere lettre doit matcher. Les vraies fautes de frappe
     # changent rarement la premiere lettre, et ca elimine les faux positifs

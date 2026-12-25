@@ -224,14 +224,11 @@ def find_answer(message: str, lang: str | None = None) -> dict[str, Any] | None:
     message_norm = _norm(message)
     if not message_norm:
         return None
-    message_words = _words(message)
     idx = _get_index()
 
     languages = [lang] if lang in idx and idx[lang] else []
     languages += [code for code in ("fr", "en", "es", "ar") if code not in languages]
 
-    best: dict[str, Any] | None = None
-    best_score = 0.0
     # Intention explicite : on redirige vers la question de la fiche cible.
     norm_full = _norm(message)
     for pattern, target in _INTENTS:
