@@ -3,6 +3,19 @@
 Toutes les évolutions notables d'Aya sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement SemVer.
 
+## [1.2.1] - 2026-12-25
+
+### Interface mobile lisible sans zoom
+
+- Texte fluide : `clamp(16px, 4.4vw, 18px)` au lieu de 15,5 px fixes, donc plus
+  grand sur un téléphone à forte densité et jamais minuscule sur petit écran.
+- Bulles à 86 % de la largeur utile (au lieu de 78 %), 90 % sous 360 px.
+- Cibles tactiles : bouton d'envoi à 44 px, avatar à 32 px.
+- Toutes les petites polices (horodatage, notes, légendes) passent par
+  `--fs-meta`, aucune taille fixe sous 13 px.
+- Huit tests d'interface vérifient ces règles, plus l'absence d'icône manquante
+  ou orpheline.
+
 ## [1.2.0] - 2026-12-25
 
 ### Dépôt public : plus aucune information métier

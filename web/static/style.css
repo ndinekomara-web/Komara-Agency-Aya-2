@@ -12,6 +12,13 @@
   --radius: 20px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  /* Texte fluide : jamais moins de 16px, jusqu'a 18px sur grand ecran.
+     cqi = largeur du conteneur, donc l'echelle suit le telephone. */
+  --fs-base: clamp(16px, 4.4vw, 18px);
+  --fs-bulle: clamp(16.5px, 4.6vw, 18.5px);
+  --fs-meta: clamp(11px, 3vw, 12.5px);
+  --fs-small: clamp(12.5px, 3.4vw, 14px);
+  --tap: 44px; /* cible tactile minimale recommandee */
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -24,7 +31,7 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  font-size: 16px;
+  font-size: var(--fs-base);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
 }
@@ -100,7 +107,7 @@ body::before {
 }
 .who { display: flex; flex-direction: column; line-height: 1.25; flex: 1; min-width: 0; }
 .who strong { font-size: 16px; font-weight: 650; letter-spacing: .2px; }
-.who span { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+.who span { font-size: var(--fs-meta); color: var(--muted); display: flex; align-items: center; gap: 5px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(74, 222, 128, .16); }
 
 .lang {
@@ -138,10 +145,10 @@ body::before {
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 .msg .face {
-  width: 28px; height: 28px;
+  width: clamp(28px, 8vw, 32px); height: clamp(28px, 8vw, 32px);
   border-radius: 50%;
   object-fit: cover;
-  flex: 0 0 28px;
+  flex: 0 0 clamp(28px, 8vw, 32px);
   border: 1px solid var(--line);
   margin-bottom: 2px;
 }
@@ -152,11 +159,12 @@ body::before {
   border-radius: 18px 18px 18px 6px;
   background: var(--surface);
   border: 1px solid var(--line);
-  font-size: 15.5px;
-  line-height: 1.52;
+  font-size: var(--fs-bulle);
+  line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
-  max-width: min(78%, 540px);
+  /* 86% sur telephone : le message utilise la largeur utile, sans coller au bord */
+  max-width: min(86%, 560px);
 }
 
 .msg.user { flex-direction: row-reverse; }
@@ -213,7 +221,7 @@ body::before {
 .shot span {
   position: absolute; left: 0; right: 0; bottom: 0;
   padding: 14px 8px 6px;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: #fff;
   text-align: left;
   background: linear-gradient(transparent, rgba(0, 0, 0, .78));
@@ -252,15 +260,15 @@ body::before {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 15.5px;
+  font-size: var(--fs-bulle);
   line-height: 1.45;
   max-height: 132px;
   padding: 9px 4px;
 }
 .composer textarea::placeholder { color: #8a8073; }
 #send {
-  width: 42px; height: 42px;
-  flex: 0 0 42px;
+  width: var(--tap); height: var(--tap);
+  flex: 0 0 var(--tap);
   display: grid; place-items: center;
   border: none;
   border-radius: 50%;
@@ -272,7 +280,7 @@ body::before {
 
 .legal {
   text-align: center;
-  font-size: 11.5px;
+  font-size: var(--fs-meta);
   color: #7d7466;
   margin: 8px 0 calc(8px + var(--safe-b));
 }
@@ -359,14 +367,20 @@ body::before {
 
 @media (min-width: 700px) {
   .thread { padding: 22px 26px 6px; }
-  .bubble { font-size: 16px; }
+  .bubble { font-size: var(--fs-bulle); max-width: min(78%, 560px); }
+}
+
+/* Tres petits ecrans (iPhone SE, 320 px) : on garde de la place au texte */
+@media (max-width: 360px) {
+  .thread { padding: 14px 10px 4px; }
+  .bubble { max-width: 90%; padding: 10px 12px; }
 }
 
 /* ---------- Horodatage façon messagerie ---------- */
 .bubble .meta {
   display: block;
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   text-align: right;
   letter-spacing: .2px;
@@ -381,7 +395,7 @@ body::before {
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--fs-meta);
   letter-spacing: .3px;
 }
 
@@ -413,7 +427,7 @@ body::before {
 .sheet-head { display: flex; align-items: center; gap: 11px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .sheet-logo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
 .sheet-head strong { display: block; font-size: 16px; }
-.sheet-head span { font-size: 12px; color: var(--muted); }
+.sheet-head span { font-size: var(--fs-meta); color: var(--muted); }
 .sheet-close { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 20px; line-height: 1; }
 
 .sheet-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 2px; font-size: 15px; }
@@ -431,7 +445,7 @@ body::before {
   text-decoration: none;
 }
 .sheet-action:active { background: var(--surface-2); }
-.sheet-note { margin: 4px 2px 0; font-size: 11.5px; line-height: 1.5; color: #7d7466; }
+.sheet-note { margin: 4px 2px 0; font-size: var(--fs-meta); line-height: 1.5; color: #7d7466; }
 
 /* ---------- Toast ---------- */
 .toast {
@@ -530,7 +544,7 @@ body::before {
   .msg { gap: 6px; }
   .msg .face { width: 26px; height: 26px; flex-basis: 26px; }
   .bubble { max-width: 88%; padding: 10px 13px; font-size: 16px; line-height: 1.5; }
-  .bubble .meta { font-size: 11px; }
+  .bubble .meta { font-size: var(--fs-meta); }
   .composer { margin: 0 8px; padding: 6px 10px; gap: 6px; }
   .composer textarea { font-size: 16px; } /* 16 px : Android ne zoome pas au clic */
   .legal { margin: 6px 0 calc(6px + var(--safe-b)); }
