@@ -100,7 +100,7 @@ def test_chat_repond_meme_si_supabase_est_en_panne(monkeypatch):
     rep = TestClient(A.app).post(
         "/api/chat", json={"message": "Combien coûte un logo ?", "session_id": "panne-sb", "lang": "fr"}
     )
-    assert rep.status_code == 200 and "50" in rep.json()["reply"]
+    assert rep.status_code == 200 and "41" in rep.json()["reply"]
 
 
 def test_health_expose_l_etat_supabase_sans_secret():

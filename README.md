@@ -36,6 +36,9 @@ dépôt.
 | `RAG_BACKEND` | `auto`, `keyword` ou `embed` | Non |
 | `ENABLE_API_DOCS` | `1` pour rouvrir `/api/docs` (fermé par défaut) | Non |
 | `ADMIN_ID` | IP(s) autorisées en plus du PIN | Non |
+| `PRICE_LOGO`, `PRICE_AFFICHE`, `PRICE_SITE`… | Grille tarifaire complète | Oui en ligne |
+| `PRICE_BOT_WHATSAPP`, `PRICE_TELEGRAM`, `PRICE_RETOUCHE`, `PRICE_PACK_PREMIUM`, `PRICE_MAINTENANCE` | Reste de la grille | Oui en ligne |
+| `PUBLIC_BASE_URL` | Adresse publique utilisée dans les liens de devis | Recommandée |
 | `LLM_LOCAL_URL`, `LLM_LOCAL_MODEL` | Modèle local Ollama, si utilisé | Non |
 
 ## Ce que fait Aya
@@ -189,25 +192,22 @@ Le moteur et le seuil se règlent côté hébergement.
 
 Les prix suivent la grille du site officiel (komaraagency.github.io/komara-agency-site) :
 
-| Offre | Prix |
-| --- | --- |
-| Logo seul | 50 € |
-| Pack Premium (logo + identité) | 150 € |
-| Affiche / visuel | 30 € |
-| Site vitrine | 250 € |
-| Retouche photo | 10 € |
-| Bot Telegram scripté | 50 € |
-| Bot WhatsApp vendeur | 100 € |
-| Agent IA Premium | 150 € |
-| Maintenance mensuelle | 50 €/mois |
+Les tarifs ne sont pas écrits dans le dépôt. Ils vivent dans les variables
+Railway (`PRICE_LOGO`, `PRICE_AFFICHE`, `PRICE_SITE`, `PRICE_RETOUCHE`,
+`PRICE_PACK_PREMIUM`, `PRICE_BOT_WHATSAPP`, `PRICE_TELEGRAM`,
+`PRICE_MAINTENANCE`), et le catalogue se modifie ensuite depuis `/admin`.
+
+Sans variable définie, Aya ne donne aucun chiffre : elle annonce « sur devis » et
+propose un devis gratuit. Les conditions commerciales (express 24h, acompte)
+se disent dans la conversation, jamais dans le dépôt.
 
 Express 24h : +30 %. Paiement : 50 % pour démarrer, 50 % à la livraison.
 
 ## Catalogue et panier
 
-`catalogue.py` reprend les offres officielles (Bot Scripté 50 €, Chatbot IA
-Vendeur 100 €, Agent IA Premium 150 €, Maintenance 50 €). Dans la
-conversation : *catalogue*, *ajoute 2*, *panier*, *commander*, *vider*.
+`catalogue.py` reprend les offres officielles, sans aucun montant : les prix
+viennent des variables `PRICE_*` puis de `/admin`. Dans la conversation :
+*catalogue*, *ajoute 2*, *panier*, *commander*, *vider*.
 La commande suit trois questions (nom, livraison, confirmation) puis est
 enregistrée, une alerte est créée et le panier est vidé.
 

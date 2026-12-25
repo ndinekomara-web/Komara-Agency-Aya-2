@@ -7,31 +7,42 @@ commande est enregistrée en base pour être traitée par l'équipe.
 """
 from __future__ import annotations
 
+import os
 import time
 from typing import Any
 
 import db
 
 # Catalogue officiel Komara Agency — bots et agents IA.
+def _prix(variable: str) -> float:
+    """Prix lu dans Railway. Sans variable : 0, et Aya affiche « sur devis »."""
+    try:
+        return max(0.0, float(os.getenv(variable, "0").replace(",", ".").replace("€", "").strip() or 0))
+    except ValueError:
+        return 0.0
+
+
+# Aucun tarif ecrit dans le depot : tout vient des variables PRICE_* de Railway.
 OFFICIAL_SERVICES = [
     ("Design", "Logo seul",
-     "Logo premium livré en 24h, fichiers HD + sources", 50.0),
+     "Logo premium livré en 24h, fichiers HD + sources", _prix("PRICE_LOGO")),
     ("Design", "Pack Premium (logo + identité)",
-     "Identité visuelle complète : logo, couleurs, typographies", 150.0),
+     "Identité visuelle complète : logo, couleurs, typographies", _prix("PRICE_PACK_PREMIUM")),
     ("Design", "Affiche / visuel",
-     "Affiche, visuel réseaux sociaux ou pub, livré en 24 à 48h", 30.0),
+     "Affiche, visuel réseaux sociaux ou pub, livré en 24 à 48h", _prix("PRICE_AFFICHE")),
     ("Site", "Site vitrine",
-     "Site vitrine professionnel livré en 7 jours", 250.0),
+     "Site vitrine professionnel livré en 7 jours", _prix("PRICE_SITE")),
     ("Design", "Retouche photo",
-     "Retouche pro de tes photos, livrée en 24 à 48h", 10.0),
+     "Retouche pro de tes photos, livrée en 24 à 48h", _prix("PRICE_RETOUCHE")),
     ("Bot", "Bot Scripté",
-     "Bot simple (Telegram ou menu automatique) : FAQ et réponses automatiques — prêt en 48h", 50.0),
+     "Bot simple (Telegram ou menu automatique) : FAQ et réponses automatiques — prêt en 48h",
+     _prix("PRICE_TELEGRAM")),
     ("Chatbot", "Chatbot IA Vendeur",
-     "Chatbot IA qui vend 24/7 : catalogue, panier et devis intégrés", 100.0),
+     "Chatbot IA qui vend 24/7 : catalogue, panier et devis intégrés", _prix("PRICE_BOT_WHATSAPP")),
     ("Agent IA", "Agent IA Premium",
-     "Agent IA multicanal : mémoire, relances, prise de commande (+50€/mois)", 150.0),
+     "Agent IA multicanal : mémoire, relances, prise de commande", _prix("PRICE_PACK_PREMIUM")),
     ("Maintenance", "Maintenance mensuelle",
-     "Agent IA : 50€/mois — Bot : 20€/mois. Mises à jour et corrections incluses", 50.0),
+     "Mises à jour et corrections incluses", _prix("PRICE_MAINTENANCE")),
 ]
 
 

@@ -3,6 +3,44 @@
 Toutes les évolutions notables d'Aya sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement SemVer.
 
+## [1.2.1] - 2026-12-25
+
+### Interface mobile lisible sans zoom
+
+- Texte fluide : `clamp(16px, 4.4vw, 18px)` au lieu de 15,5 px fixes, donc plus
+  grand sur un téléphone à forte densité et jamais minuscule sur petit écran.
+- Bulles à 86 % de la largeur utile (au lieu de 78 %), 90 % sous 360 px.
+- Cibles tactiles : bouton d'envoi à 44 px, avatar à 32 px.
+- Toutes les petites polices (horodatage, notes, légendes) passent par
+  `--fs-meta`, aucune taille fixe sous 13 px.
+- Huit tests d'interface vérifient ces règles, plus l'absence d'icône manquante
+  ou orpheline.
+
+## [1.2.0] - 2026-12-25
+
+### Dépôt public : plus aucune information métier
+
+- Grille tarifaire entièrement retirée du code, de la documentation et de la base
+  de connaissances. Les prix vivent dans Railway (`PRICE_*`) et dans `/admin`.
+- Sans variable, Aya ne donne aucun chiffre : elle répond « sur devis » et propose
+  un devis gratuit.
+- L'adresse Railway de production n'est plus écrite dans `message_router.py` :
+  `PUBLIC_BASE_URL` (ou `RAILWAY_PUBLIC_DOMAIN`) la fournit.
+- README : tableau de prix remplacé par la liste des variables à saisir.
+- `.env.example` : noms des variables de prix, sans aucune valeur.
+
+### Doublons supprimés
+
+- 6 fichiers d'icônes identiques ou non référencés retirés (il reste les trois
+  icônes du manifeste plus le logo et l'avatar).
+- `GRILLE` morte dans les tests, et rechargement de module qui laissait
+  `aya_seed` dans un état incohérent entre deux tests.
+
+### Tests
+
+- 438 tests, dont la grille de test posée dans `conftest.py` (valeurs fictives)
+  pour vérifier que le code respecte les variables sans jamais les coder en dur.
+
 ## [1.1.0] - 2026-12-24
 
 ### Sécurité (audit du 24 décembre)

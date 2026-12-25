@@ -799,9 +799,9 @@ def _project_followup(profile: dict[str, Any]) -> str:
     return f"{lead} {next_question(profile, avoid=profile.get('last_question', ''))}"
 
 
-def _price(name: str, default: str) -> str:
-    """Prix lu dans les mêmes variables que la grille du seed : jamais deux chiffres."""
-    return os.getenv(f"PRICE_{name}", default)
+def _price(name: str) -> str:
+    """Prix lu dans Railway (PRICE_*) : jamais deux chiffres, jamais un prix en dur."""
+    return (os.getenv(f"PRICE_{name}", "") or "").strip() or "sur devis"
 
 
 class _Prices(dict):
@@ -811,17 +811,17 @@ class _Prices(dict):
     def get(self, key, default=None):
         builders = {
             "chatbot": lambda: (
-                f"Le bot WhatsApp vendeur, c'est {_price('BOT_WHATSAPP', '100 €')}, "
+                f"Le bot WhatsApp vendeur, c'est {_price('BOT_WHATSAPP')}, "
                 + (
                     "avec les devis, les relances et le paiement."
                     if _paiement_ouvert()
                     else "avec les devis et les relances."
                 )
             ),
-            "site": lambda: f"Un site vitrine, c'est {_price('SITE', '250 €')}, livré en 7 jours.",
-            "logo": lambda: f"Un logo, c'est {_price('LOGO', '50 €')}, livré en 24h.",
-            "affiche": lambda: f"Une affiche, c'est {_price('AFFICHE', '30 €')}, en 24 à 48h.",
-            "retouche": lambda: f"Une retouche photo, c'est {_price('RETOUCHE', '10 €')}.",
+            "site": lambda: f"Un site vitrine, c'est {_price('SITE')}, livré en 7 jours.",
+            "logo": lambda: f"Un logo, c'est {_price('LOGO')}, livré en 24h.",
+            "affiche": lambda: f"Une affiche, c'est {_price('AFFICHE')}, en 24 à 48h.",
+            "retouche": lambda: f"Une retouche photo, c'est {_price('RETOUCHE')}.",
         }
         return builders[key]() if key in builders else default
 
@@ -858,8 +858,8 @@ def _generic_price_answer(profile: dict[str, Any]) -> str:
     if service in _PRICE_HINT:
         return "Je t'ai donné le tarif juste avant 😊 Pour le devis exact, tu me donnes ton numéro WhatsApp ?"
     return (
-        f"Ça dépend de ce que tu veux : logo {_price('LOGO', '50 €')}, affiche {_price('AFFICHE', '30 €')}, "
-        f"site vitrine {_price('SITE', '250 €')}, bot WhatsApp {_price('BOT_WHATSAPP', '100 €')}. "
+        f"Ça dépend de ce que tu veux : logo {_price('LOGO')}, affiche {_price('AFFICHE')}, "
+        f"site vitrine {_price('SITE')}, bot WhatsApp {_price('BOT_WHATSAPP')}. "
         "C'est pour quel projet, que je te donne le prix exact ?"
     )
 
@@ -1342,7 +1342,7 @@ def reply_perdu(profile: dict[str, Any]) -> str | None:
     prix = ""
     service = profile.get("service", "")
     if service == "site":
-        tarif = _price("SITE", "250 €") if profile.get("site_type") != "boutique" else "sur devis"
+        tarif = _price("SITE") if profile.get("site_type") != "boutique" else "sur devis"
         prix = f" Prix : {tarif}, livré en 7 jours."
     # La question de suite vient de la mémoire du projet, pas d'un tirage au sort.
     if service == "site" and profile.get("site_type"):

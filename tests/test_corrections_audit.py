@@ -2,12 +2,14 @@
 
 Chaque test correspond à un défaut relevé : il échoue si le défaut revient.
 """
+import os
 import pathlib
 
 import pytest
 from fastapi.testclient import TestClient
 
 import app as aya
+import conversation
 import aya_seed
 
 client = TestClient(aya.app)
@@ -61,20 +63,16 @@ def test_un_client_n_efface_pas_la_conversation_d_un_autre():
     assert victime.get("/api/history", params={"session_id": "s-gardee"}).json()["messages"]
 
 
-def test_les_prix_du_seed_suivent_les_variables(monkeypatch):
-    """PRICE_LOGO change -> le prix affiché change, sans toucher au code."""
-    monkeypatch.setenv("PRICE_SITE", "999 €")
-    import importlib
-
+def test_les_prix_suivent_les_variables(monkeypatch):
+    """Le prix vient de la variable, jamais du code : aucun rechargement de module."""
     import aya_seed as seed
-    importlib.reload(seed)
-    try:
-        assert seed.PRICES["SITE"] == "999 €"
-        texte = str(seed.SEED_QR) + str(seed.SEED_QR_ML)
-        assert "999 €" in texte, "le seed doit utiliser le prix de la variable"
-    finally:
-        monkeypatch.undo()
-        importlib.reload(seed)
+
+    assert seed.PRICES["SITE"] == os.environ["PRICE_SITE"]
+    monkeypatch.setenv("PRICE_SITE", "999 €")
+    assert conversation._price("SITE") == "999 €", "le prix se lit a chaque appel"
+    # et sans variable, Aya ne donne aucun chiffre
+    monkeypatch.delenv("PRICE_SITE", raising=False)
+    assert conversation._price("SITE") == "sur devis"
 
 
 def test_aucun_prix_ecrit_en_dur_dans_le_seed():

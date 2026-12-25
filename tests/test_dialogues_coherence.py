@@ -90,7 +90,6 @@ def test_aucune_reponse_identique_dans_le_seed():
 
 
 # ------------------------------------------------------------------------ prix
-GRILLE = {"LOGO": "50", "AFFICHE": "30", "SITE": "250", "BOT_WHATSAPP": "100", "RETOUCHE": "10", "PACK_PREMIUM": "150"}
 
 
 def test_les_prix_du_seed_suivent_la_grille_officielle():
