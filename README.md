@@ -23,8 +23,7 @@ uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}
 
 ## Variables obligatoires
 
-À définir côté hébergement (Railway, Docker, VPS). Aucune n'est écrite dans le
-dépôt.
+À définir côté hébergement (Railway). Aucune n'est écrite dans le dépôt.
 
 | Variable | Rôle | Obligatoire |
 | --- | --- | --- |
@@ -81,19 +80,15 @@ L'application est une PWA : elle s'installe depuis le navigateur, sans store.
 Aya s'ouvre alors en plein écran, avec son icône, comme ChatGPT.
 
 > Une PWA exige HTTPS pour s'installer proprement en dehors de `localhost`.
-> En production, mettez Aya derrière un domaine avec certificat (Railway,
-> Render, ou un reverse proxy Caddy/Nginx sur votre serveur).
+> En production, mettez Aya derrière un domaine avec certificat (Railway le
+> fournit automatiquement).
 
 ## Déploiement
 
-### Docker (recommandé sur un VPS)
-
-```bash
-cp .env.example .env
-docker compose up -d --build
-```
-
-Aya écoute sur le port 8000. Les conversations sont conservées dans `./data`.
+Railway est la seule cible : `railway.json` demande le constructeur Nixpacks, qui
+installe `requirements.txt` et lance `python app.py`. Aucun Dockerfile n'est
+nécessaire, et l'historique Git conserve l'ancienne configuration si un jour un
+serveur dédié devient utile.
 
 ### Railway
 
