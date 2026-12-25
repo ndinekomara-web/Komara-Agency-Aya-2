@@ -40,7 +40,7 @@ def test_distingue_image_pdf_tableau_lien_code():
 
 def test_cerveau_local_sans_api_reste_sur_la_grille():
     reponse = brain_local.composer("je veux un logo", "boutique de vêtements", "Awa")
-    assert "50 €" in reponse
+    assert "41 €" in reponse
     assert "devis" in reponse.lower()
     # aucun prix inventé
     assert "70" not in reponse and "90" not in reponse

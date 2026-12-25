@@ -213,17 +213,19 @@ def test_asking_again_gets_an_answer_not_a_dodge():
     assert "bot" in again and "?" in again
 
 
-def test_knowledge_base_is_human_and_has_official_prices():
-    """Plus de vouvoiement ni de faux prix dans la base de connaissances."""
+def test_knowledge_base_is_human_and_without_prices():
+    """Plus de vouvoiement, et plus AUCUN prix : la grille vit dans Railway."""
     import pathlib
+    import re
 
     base = pathlib.Path("knowledge_base")
     for path in base.rglob("*.md"):
         text = path.read_text(encoding="utf-8").lower()
-        for bad in ("200 €", "350 €", "400 €", "€200", "€350", "€400", "nous créons", "pour vous même"):
+        for bad in ("nous créons", "pour vous même"):
             assert bad not in text, (str(path), bad)
+        assert not re.search(r"\d+\s*(?:€|euros?)", text), (str(path), "aucun prix en dur")
     fr = (base / "fr" / "tarifs.md").read_text(encoding="utf-8")
-    assert "250 €" in fr and "100 €" in fr and "50 €" in fr
+    assert "devis" in fr.lower(), "la base renvoie vers le devis"
 
 
 def test_presentation_does_not_push_a_quote_out_of_nowhere():
@@ -276,7 +278,7 @@ def test_answer_to_the_poster_question_is_understood():
     say(session, "Une affiche")
     reply = say(session, "Pour mon anniversaire").lower()
     assert "pas bien saisi" not in reply
-    assert "anniversaire" in reply and "30 €" in reply
+    assert "anniversaire" in reply and "42 €" in reply
 
 
 def test_every_qualification_question_understands_its_answer():
@@ -360,14 +362,14 @@ def test_bot_price_is_precise_never_a_vague_range():
     """Plus de « un bot va de 50 € à 150 € » : le prix du bot choisi."""
     replies = _journey("price-bot", ["Je souhaite créer un bot", "Vendre"])
     assert "50 € à 150 €" not in replies[1]
-    assert "100 €" in replies[1]
+    assert "46 €" in replies[1]
 
 
 def test_site_price_is_never_50_euros():
     replies = _journey("price-site", ["je veux un site", "vitrine"])
     import re
 
-    assert "250 €" in replies[1]
+    assert "43 €" in replies[1]
     assert not re.search(r"(?<!\d)50 €, livré", replies[1])
 
 
@@ -376,7 +378,7 @@ def test_activity_is_understood_and_repeated_back_before_asking_the_number():
     replies = _journey("activity-1", ["Je souhaite créer un bot", "Vendre", "Je crée des digitaux"])
     last = replies[-1].lower()
     assert "tu crées des digitaux" in last
-    assert "100 €" in last and "numéro" in last
+    assert "46 €" in last and "numéro" in last
 
 
 def test_full_journey_to_closing_without_looping():

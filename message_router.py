@@ -177,7 +177,8 @@ def _base_publique() -> str:
             if not valeur.startswith("http"):
                 valeur = "https://" + valeur
             return valeur
-    return "https://web-production-7ea889c0.up.railway.app"
+    # Aucune adresse de production dans le depot : elle se declare dans Railway.
+    return ""
 
 
 def _devis_lien(chat_id, profile, lang: str) -> str:

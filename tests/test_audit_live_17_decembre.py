@@ -42,7 +42,7 @@ def test_remerciement_ferme_la_conversation():
 
 def test_remerciement_avec_une_vraie_question_n_est_pas_un_adieu():
     rep = _repond("merci, et pour un logo c'est combien ?", "merci-question")
-    assert "50" in rep
+    assert "41" in rep
 
 
 def test_adresse_de_l_agence():
@@ -79,7 +79,7 @@ def test_salutation_mal_ecrite_est_une_salutation():
 
 def test_faute_sms_sur_combien_comprise():
     rep = _repond("c combsen ?", "sms-combien")
-    assert "50" in rep and "250" in rep, rep
+    assert "41" in rep and "43" in rep, rep
 
 
 def test_jamais_de_paiement_annonce_si_suspendu(monkeypatch):

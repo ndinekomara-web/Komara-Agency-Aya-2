@@ -19,16 +19,16 @@ logger = logging.getLogger("komara.aya_seed")
 # ── CONFIG MÉTIER (Boss 10/10) : prix et contact pilotables par variable
 # d'environnement — plus besoin de redéployer pour changer un tarif.
 CONTACT_WA_PHONE = os.getenv("KOMARA_WHATSAPP", "").strip()
+# Aucune valeur tarifaire n'est ecrite ici : les prix vivent dans Railway
+# (PRICE_LOGO, PRICE_AFFICHE, PRICE_SITE...). Sans variable, Aya ne donne
+# jamais de chiffre : elle renvoie vers le devis.
+SANS_PRIX = "sur devis"
 PRICES: dict[str, str] = {
-    "LOGO": os.getenv("PRICE_LOGO", "50 €"),
-    "AFFICHE": os.getenv("PRICE_AFFICHE", "30 €"),
-    "AFFICHE_COURT": os.getenv("PRICE_AFFICHE_COURT", "30 €"),
-    "SITE": os.getenv("PRICE_SITE", "250 €"),
-    "SITE_COURT": os.getenv("PRICE_SITE_COURT", "250 €"),
-    "RETOUCHE": os.getenv("PRICE_RETOUCHE", "10 €"),
-    "PACK_PREMIUM": os.getenv("PRICE_PACK_PREMIUM", "150 €"),
-    "BOT_WHATSAPP": os.getenv("PRICE_BOT_WHATSAPP", "100 €"),
-    "TELEGRAM": os.getenv("PRICE_TELEGRAM", "50 €"),
+    nom: (os.getenv(f"PRICE_{nom}", "").strip() or SANS_PRIX)
+    for nom in (
+        "LOGO", "AFFICHE", "AFFICHE_COURT", "SITE", "SITE_COURT",
+        "RETOUCHE", "PACK_PREMIUM", "BOT_WHATSAPP", "TELEGRAM",
+    )
 }
 
 # Contact affiché aux clients : vient de la variable KOMARA_WHATSAPP.
@@ -114,8 +114,8 @@ SEED_QR: list[tuple[list[str], str]] = [
     (["c'est quoi une automatisation", "qu'est-ce qu'une automatisation", "automatisation c'est quoi", "explique automatisation"],
      "Une automatisation ⚙️ c'est une tâche qui se fait toute seule pendant que tu dors : le client paie, il reçoit sa facture auto. Quelqu'un commente, le bot répond. Un lead arrive, il est enregistré et relancé 🤖 Toi tu gères ton business, la machine fait le reste. Je te montre un exemple concret pour ton activité ?"),
     # TUNNEL VENTE BOT (Boss 25/10) : accroche > qualification >
-    # collecte > prix (catalogue : Chatbot IA Vendeur 100 €, prix
-    # barré 200 €) > closing. TOUTES les réponses finissent par une
+    # collecte > prix (catalogue officiel, montants lus dans Railway) > closing.
+    # TOUTES les réponses finissent par une
     # question : le bot reste dans le contexte, la réponse du client
     # continue le tunnel. La commande remonte à l'admin (hook closing).
     (["tu peux me créer un logo maintenant", "tu peux me faire un logo maintenant"],

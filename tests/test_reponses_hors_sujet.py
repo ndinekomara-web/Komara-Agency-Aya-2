@@ -25,4 +25,4 @@ def test_une_vraie_question_de_prix_donne_toujours_le_bon_tarif():
     rep = TestClient(A.app).post(
         "/api/chat", json={"message": "Combien coûte un logo ?", "session_id": "prix-t", "lang": "fr"}
     ).json()["reply"]
-    assert "50" in rep, rep
+    assert "41" in rep, rep
