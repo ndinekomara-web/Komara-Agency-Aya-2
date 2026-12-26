@@ -60,9 +60,10 @@ _INTENTS: list[tuple[re.Pattern, str]] = [
         r"^(c est quoi |quels? sont |quel est |montre moi |donne moi |dis moi |parle moi de )?"
         r"(vos |votre |les |tes |ton |nos |notre )?services?( que vous proposez| proposes?)?$"),
      "services"),
+    # Pas de groupe repete : CodeQL signale sinon un retour arriere exponentiel.
     (re.compile(
-        r"^(je dis |je disais |je parle de |je veux dire |non |plutot |plutot )*"
-        r"(un |une |le |la |les |des )?(chat ?bots?)$"),
+        r"^(?:(?:je dis|je disais|je parle de|je veux dire|non|plutot)\s+)?"
+        r"(?:(?:un|une|le|la|les|des)\s+)?chat\s?bots?$"),
      "prix d'un chatbot"),
     (re.compile(
         r"^(que|qu est ce que|quest ce que|ce que|et que|alors que|dis moi ce que|dites moi ce que)"
