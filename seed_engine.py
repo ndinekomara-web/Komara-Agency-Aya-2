@@ -61,6 +61,10 @@ _INTENTS: list[tuple[re.Pattern, str]] = [
         r"(vos |votre |les |tes |ton |nos |notre )?services?( que vous proposez| proposes?)?$"),
      "services"),
     (re.compile(
+        r"^(je dis |je disais |je parle de |je veux dire |non |plutot |plutot )*"
+        r"(un |une |le |la |les |des )?(chat ?bots?)$"),
+     "prix d'un chatbot"),
+    (re.compile(
         r"^(que|qu est ce que|quest ce que|ce que|et que|alors que|dis moi ce que|dites moi ce que)"
         r" (tu |vous |t |v )?(fai(?:s|t|tes|te)|propos(?:es|e|ez)|offr(?:es|e|ez|ent)|vend(?:s|ez)?)( vous| tu)?( comme (service|travail|boulot))?$"),
      "services"),
@@ -130,6 +134,23 @@ def stats() -> dict[str, int]:
     return {lang: len(items) for lang, items in idx.items() if items}
 
 
+# Un service cite dans la question du client ne doit jamais etre repondu par la
+# fiche d'un autre service : « combien coute un chatbot » ne peut pas tomber sur
+# l'affiche juste parce que « combien coute » se ressemble.
+_SERVICES: dict[str, set[str]] = {
+    "logo": {"logo", "logos", "logotype"},
+    "affiche": {"affiche", "affiches", "visuel", "visuels", "poster", "flyer"},
+    "site": {"site", "sites", "vitrine", "boutique", "web"},
+    "bot": {"bot", "bots", "chatbot", "chatbots", "agent", "telegram", "whatsapp"},
+    "retouche": {"retouche", "retouches", "photo", "photos"},
+    "pack": {"pack", "packs", "premium"},
+}
+
+
+def _services_in(words: set[str]) -> set[str]:
+    return {nom for nom, mots in _SERVICES.items() if words & mots}
+
+
 def _score(message_norm: str, message_words: set[str], entry: dict[str, Any]) -> float:
     question = entry["norm"]
     if message_norm == question:
@@ -155,6 +176,9 @@ def _score(message_norm: str, message_words: set[str], entry: dict[str, Any]) ->
     common = message_words & q_words
     if not common:
         return 0.0
+    demande, propose = _services_in(message_words), _services_in(q_words)
+    if demande and propose and not (demande & propose):
+        return 0.0  # sujet different : on ne repond pas a cote
     recall = len(common) / len(q_words)        # la fiche est-elle couverte ?
     precision = len(common) / len(message_words)  # le message est-il expliqué ?
     if recall < 0.6:
