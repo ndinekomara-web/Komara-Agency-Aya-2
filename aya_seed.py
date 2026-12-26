@@ -155,7 +155,9 @@ SEED_QR: list[tuple[list[str], str]] = [
     (["je veux que le bot réponde à", "je veux que le bot réponde"],
      "Excellent, je note tout. Et tu veux que le bot fasse quoi d'autre ? "
      "Prendre les commandes ? Envoyer la localisation ? Faire des relances ?"),
-    (["prix bot", "prix du bot", "combien le bot"],
+    (["combien coûte un chatbot", "prix d'un chatbot", "combien un chatbot",
+      "c'est combien un chatbot", "tarif chatbot", "prix chatbot", "combien coute un chat bot",
+      "prix bot", "prix du bot", "combien le bot"],
      f"Un bot WhatsApp vendeur, c'est {PRICES['BOT_WHATSAPP']}, et il se rentabilise vite : tu ne "
      "rates plus un client, même la nuit. On démarre par un devis gratuit ?"),
     (["oui lance", "oui lances", "ok lance"],
