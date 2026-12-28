@@ -55,7 +55,10 @@
       headers: { "Content-Type": "application/json" },
       ...options,
     });
-    if (response.status === 401 && config.auth_required && path !== "/api/login") {
+    // Un 401 veut dire « mot de passe requis » : on rouvre la connexion dans tous
+    // les cas, meme si la config n'a pas pu etre lue (reseau mobile instable).
+    if (response.status === 401 && path !== "/api/login") {
+      config.auth_required = true;
       showLogin();
       throw new Error("unauthorized");
     }
@@ -753,5 +756,8 @@
     els.splash.classList.add("gone");
     els.app.hidden = false;
     els.welcome.hidden = false;
+    // La config n'a pas ete lue : on la relit en arriere-plan pour que la
+    // connexion s'ouvre toute seule si le serveur demande un mot de passe.
+    api("/api/config").then((c) => { config = c; }).catch(() => {});
   });
 })();

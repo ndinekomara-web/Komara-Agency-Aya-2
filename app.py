@@ -207,34 +207,37 @@ class LoginRequest(BaseModel):
 # Accès (facultatif)
 # ---------------------------------------------------------------------------
 _ACCES_TTL = 60 * 60 * 24 * 7  # une semaine
-_sessions_acces: dict[str, float] = {}
 
 
-def _purger_sessions() -> None:
-    """Empêche les dictionnaires en mémoire de grossir sans fin."""
-    now = time.time()
-    for jeton, fin in list(_sessions_acces.items()):
-        if fin < now:
-            _sessions_acces.pop(jeton, None)
-    if len(_sessions_acces) > 5000:
-        for jeton, _ in sorted(_sessions_acces.items(), key=lambda kv: kv[1])[:1000]:
-            _sessions_acces.pop(jeton, None)
+def _signer_acces(ts: str, nonce: str) -> str:
+    """Signature du jeton d'accès. La clé dérive du mot de passe du site : changer
+    APP_ACCESS_TOKEN sur Railway révoque d'un coup tous les accès déjà ouverts."""
+    cle = hashlib.sha256(("aya-acces|" + APP_ACCESS_TOKEN).encode("utf-8")).digest()
+    return hmac.new(cle, f"{ts}.{nonce}".encode("utf-8"), hashlib.sha256).hexdigest()[:40]
 
 
 def _nouveau_jeton_acces() -> str:
-    """Jeton aléatoire de session : le mot de passe n'est jamais dans le cookie."""
-    jeton = secrets.token_urlsafe(32)
-    _sessions_acces[jeton] = time.time() + _ACCES_TTL
-    _purger_sessions()
-    return jeton
+    """Jeton signé : le mot de passe n'est jamais dans le cookie, et un redémarrage
+    de Railway ne déconnecte plus personne (rien n'est gardé en mémoire)."""
+    ts = str(int(time.time()))
+    nonce = secrets.token_urlsafe(12)
+    return f"{ts}.{nonce}.{_signer_acces(ts, nonce)}"
 
 
 def _jeton_acces_valide(jeton: str) -> bool:
-    fin = _sessions_acces.get(jeton)
-    if not fin or fin < time.time():
-        _sessions_acces.pop(jeton, None)
+    if not APP_ACCESS_TOKEN or not jeton:
         return False
-    return True
+    morceaux = jeton.split(".")
+    if len(morceaux) != 3:
+        return False
+    ts, nonce, signature = morceaux
+    try:
+        age = time.time() - int(ts)
+    except ValueError:
+        return False
+    if age < 0 or age > _ACCES_TTL:
+        return False
+    return secrets.compare_digest(signature, _signer_acces(ts, nonce))
 
 
 def _authorized(request: Request) -> bool:
