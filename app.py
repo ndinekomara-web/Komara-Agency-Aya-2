@@ -52,6 +52,7 @@ from config import (
     SUPPORTED_LANGUAGES,
 )
 from language_detector import change_language, detect_language, get_language
+import apprentissage
 import appointments
 import backup
 import extras
@@ -665,6 +666,12 @@ class KnowledgeRequest(BaseModel):
     content: str = Field(min_length=5, max_length=4000)
 
 
+class ApprendreRequest(BaseModel):
+    texte: str = Field(min_length=1, max_length=200_000)
+    lang: str = Field(default="fr", max_length=5)
+    source: str = Field(default="admin", max_length=40)
+
+
 @app.get("/api/admin/status", dependencies=[Depends(require_admin)])
 def admin_status() -> dict:
     """État de la session admin. Aucune IP, ni celle du visiteur ni celles autorisées."""
@@ -696,6 +703,63 @@ def admin_delete_knowledge(entry_id: int) -> dict:
     removed = chat_store.delete_knowledge(entry_id)
     rag_engine.reload_knowledge_base()
     return {"removed": removed}
+
+
+@app.post("/api/admin/apprendre", dependencies=[Depends(require_admin)])
+def admin_apprendre(payload: ApprendreRequest) -> dict:
+    """Apprend depuis le chat admin : /apprends, Q/R, Q/A, question -> réponse.
+
+    Chaque fiche est écrite en base locale puis dans Supabase.
+    """
+    if payload.lang not in SUPPORTED_LANGUAGES:
+        raise HTTPException(status_code=400, detail="Langue non supportée.")
+    fiches = apprentissage.fiches_depuis_commande(payload.texte)
+    if not fiches:
+        raise HTTPException(
+            status_code=400,
+            detail="Aucun couple question/réponse trouvé. Écris « Q: ta question » puis « R: ta réponse ».",
+        )
+    rapport = apprentissage.enregistrer(fiches, payload.lang, payload.source)
+    if rapport["ajoutees"]:
+        rag_engine.reload_knowledge_base()
+    return rapport
+
+
+@app.post("/api/admin/apprendre/fichier", dependencies=[Depends(require_admin)])
+async def admin_apprendre_fichier(
+    file: UploadFile = File(...),
+    lang: str = "fr",
+    source: str = "admin-fichier",
+) -> dict:
+    """Apprend depuis un JSON, un CSV, un PDF ou un texte envoyé par l'admin."""
+    if lang not in SUPPORTED_LANGUAGES:
+        raise HTTPException(status_code=400, detail="Langue non supportée.")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Fichier vide.")
+    if len(data) > LIMITE_FICHIER:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Fichier trop lourd ({len(data) // (1024 * 1024)} Mo). Maximum {LIMITE_FICHIER // (1024 * 1024)} Mo.",
+        )
+    accepte, genre, raison = files_kind.verifier(file.filename or "", file.content_type or "", data)
+    if not accepte:
+        raise HTTPException(status_code=400, detail=raison)
+    if genre not in ("json", "tableau", "pdf", "document"):
+        raise HTTPException(
+            status_code=400,
+            detail="Apprentissage possible depuis un JSON, un CSV, un PDF ou un fichier texte.",
+        )
+    fiches = apprentissage.fiches_depuis_fichier(file.filename or "", data)
+    if not fiches:
+        detail = "Aucune connaissance lisible dans ce fichier."
+        if genre == "pdf":
+            detail = "Ce PDF ne contient pas de texte (scan ou image) : envoie un PDF texte ou un JSON."
+        raise HTTPException(status_code=400, detail=detail)
+    rapport = apprentissage.enregistrer(fiches, lang, source[:40])
+    if rapport["ajoutees"]:
+        rag_engine.reload_knowledge_base()
+    return rapport
 
 
 STATUTS_COMMANDE = {
