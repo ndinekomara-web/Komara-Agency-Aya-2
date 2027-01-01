@@ -12,12 +12,15 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 import re
 import zlib
 from typing import Any
 
 import chat_store
 import supabase_log
+
+logger = logging.getLogger("komara.apprentissage")
 
 MAX_FICHES = 500          # un envoi ne peut pas noyer la base
 LONG_TITRE = 120
@@ -26,22 +29,24 @@ LONG_QUESTION = 300
 LONG_REPONSE = 4000
 
 # « Q: », « Question = », « Demande: » ... et « R: », « Réponse », « A: », « Answer: »
+# Quantificateurs bornés : l'entrée vient de l'admin mais CodeQL a raison,
+# une ligne de 200 000 caractères ne doit pas pouvoir figer le serveur.
 _MOTIF_QUESTION = re.compile(
-    r"^(?:q(?:uestion)?|demande|intitul[ée]|titre|question\s*/\s*r[ée]ponse)\s*[:=\-]\s*(.+)$",
+    r"^(?:q(?:uestion)?|demande|intitul[ée]|titre|question\s{0,2}/\s{0,2}r[ée]ponse)\s{0,3}[:=\-]\s{0,3}(.{1,300})$",
     re.I,
 )
 _MOTIF_REPONSE = re.compile(
-    r"^(?:r(?:[ée]ponse)?|a(?:nswer)?|contenu|r\s*/\s*a|r\s*/\s*r)\s*[:=\-]\s*(.+)$",
+    r"^(?:r(?:[ée]ponse)?|a(?:nswer)?|contenu|r\s{0,2}/\s{0,2}a|r\s{0,2}/\s{0,2}r)\s{0,3}[:=\-]\s{0,3}(.{1,4000})$",
     re.I,
 )
 # « question -> réponse », « question => réponse », « question = réponse »
 _MOTIF_QR_MEME_LIGNE = re.compile(
-    r"^(?:q(?:uestion)?|demande|intitul[ée]|titre)\s*[:=\-]\s*(.+?)\s+"
-    r"(?:r(?:[ée]ponse)?|a(?:nswer)?|contenu)\s*[:=\-]\s*(.+)$",
+    r"^(?:q(?:uestion)?|demande|intitul[ée]|titre)\s{0,3}[:=\-]\s{0,3}(.{1,300}?)\s{1,4}"
+    r"(?:r(?:[ée]ponse)?|a(?:nswer)?|contenu)\s{0,3}[:=\-]\s{0,3}(.{1,4000})$",
     re.I,
 )
-_MOTIF_FLECHE = re.compile(r"^(.{3,}?)\s*(?:->|=>|\|)\s*(.{3,})$")
-_MOTIF_EGAL = re.compile(r"^(.{3,}?)\s=\s(.{3,})$")
+_MOTIF_FLECHE = re.compile(r"^(.{3,300}?)\s{0,4}(?:->|=>|\|)\s{0,4}(.{3,4000})$")
+_MOTIF_EGAL = re.compile(r"^(.{3,300}?)\s{1,2}=\s{1,2}(.{3,4000})$")
 
 
 def _propre(valeur: Any) -> str:
@@ -250,7 +255,9 @@ def _texte_du_flux(contenu: bytes) -> str:
             try:
                 sortie.append(bytes.fromhex(hexa).decode("latin-1", "ignore"))
             except ValueError:
-                pass
+                # Chaîne hexadécimale invalide dans le PDF : on l'ignore, le reste
+                # du flux est quand même lu.
+                logger.debug("Chaîne hexadécimale PDF ignorée")
         else:
             sortie.append("\n")
     return re.sub(r"\n{2,}", "\n", "".join(sortie)).strip()
@@ -336,15 +343,17 @@ def enregistrer(fiches: list[dict[str, str]], lang: str = "fr", source: str = "a
         try:
             chat_store.add_knowledge(lang, titre, contenu)
             rapport["ajoutees"] += 1
-        except Exception as erreur:                      # la base locale ne bloque pas la trace
-            rapport["erreurs"].append(f"base locale : {erreur}")
+        except Exception:                                # la base locale ne bloque pas la trace
+            logger.exception("Fiche non enregistrée en base locale")
+            rapport["erreurs"].append("base_locale_indisponible")
             continue
         try:
             if supabase_log.enregistrer_connaissance(titre, contenu, source):
                 rapport["supabase"] += 1
             else:
-                rapport["erreurs"].append("supabase indisponible : fiche gardée en local seulement")
-        except Exception as erreur:
-            rapport["erreurs"].append(f"supabase : {erreur}")
-    rapport["erreurs"] = rapport["erreurs"][:5]
+                rapport["erreurs"].append("supabase_indisponible_fiche_gardee_en_local")
+        except Exception:                                # le détail reste dans les logs serveur
+            logger.exception("Fiche non enregistrée dans Supabase")
+            rapport["erreurs"].append("supabase_indisponible_fiche_gardee_en_local")
+    rapport["erreurs"] = sorted(set(rapport["erreurs"]))[:5]
     return rapport

@@ -138,7 +138,7 @@ def test_supabase_indisponible_ne_perd_pas_la_fiche(monkeypatch):
     rapport = apprentissage.enregistrer([{"question": "Test question ?", "reponse": "Réponse valable."}])
     assert rapport["ajoutees"] == 1
     assert rapport["supabase"] == 0
-    assert "supabase" in rapport["erreurs"][0]
+    assert rapport["erreurs"] == ["supabase_indisponible_fiche_gardee_en_local"]
 
 
 def test_erreur_locale_comptee(monkeypatch):
@@ -148,7 +148,7 @@ def test_erreur_locale_comptee(monkeypatch):
     monkeypatch.setattr(chat_store, "add_knowledge", casse)
     rapport = apprentissage.enregistrer([{"question": "Test question ?", "reponse": "Réponse valable."}])
     assert rapport["ajoutees"] == 0
-    assert rapport["erreurs"]
+    assert rapport["erreurs"] == ["base_locale_indisponible"]
 
 
 # ------------------------------------------------------------------ endpoints
