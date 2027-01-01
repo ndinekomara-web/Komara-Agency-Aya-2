@@ -15,7 +15,7 @@ COUCHES = {
     4: ["message_router", "conversation", "closer_skills", "farewell_guard",
         "sales_guard", "checkout", "catalogue", "invoices", "portfolio", "tracking",
         "opening_hours", "files_kind", "images_ia", "appointments", "followups", "backup",
-        "scheduler"],
+        "scheduler", "apprentissage"],
     6: ["app"],
 }
 NIVEAU = {m: n for n, mods in COUCHES.items() for m in mods}

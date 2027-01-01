@@ -52,6 +52,7 @@ from config import (
     SUPPORTED_LANGUAGES,
 )
 from language_detector import change_language, detect_language, get_language
+import apprentissage
 import appointments
 import backup
 import extras
@@ -70,7 +71,28 @@ logger = logging.getLogger("aya.web")
 
 # La couche connaissance ne touche jamais la base directement : on lui branche ici
 # la lecture des fiches ajoutées depuis /admin.
-knowledge_source.set_loader(chat_store.knowledge_entries)
+# Le RAG ne voit que les fiches validées dans Supabase : une fiche en attente
+# n'influence jamais une réponse tant que personne ne l'a validée.
+def _fiches_pour_le_rag(lang: str | None = None) -> list[dict]:
+    """Ce que le RAG a le droit de lire.
+
+    Les fiches apprises ne comptent que si leur statut est « active ».
+    Les fiches saisies directement dans le panneau restent valables : c'est
+    l'admin qui les a écrites, sans passer par une proposition à valider.
+    """
+    fiches: list[dict] = []
+    try:
+        fiches.extend(supabase_log.connaissances_actives(lang))
+    except Exception:
+        logger.warning("Supabase injoignable : le RAG garde les fiches saisies à la main")
+    try:
+        fiches.extend(chat_store.knowledge_entries(lang))
+    except Exception:
+        logger.warning("Fiches saisies à la main illisibles")
+    return fiches
+
+
+knowledge_source.set_loader(_fiches_pour_le_rag)
 ANSWER_TIMEOUT = env_float("ANSWER_TIMEOUT", 25.0)
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -665,6 +687,12 @@ class KnowledgeRequest(BaseModel):
     content: str = Field(min_length=5, max_length=4000)
 
 
+class ApprendreRequest(BaseModel):
+    texte: str = Field(min_length=1, max_length=200_000)
+    lang: str = Field(default="fr", max_length=5)
+    source: str = Field(default="admin", max_length=40)
+
+
 @app.get("/api/admin/status", dependencies=[Depends(require_admin)])
 def admin_status() -> dict:
     """État de la session admin. Aucune IP, ni celle du visiteur ni celles autorisées."""
@@ -698,6 +726,61 @@ def admin_delete_knowledge(entry_id: int) -> dict:
     return {"removed": removed}
 
 
+@app.post("/api/admin/apprendre", dependencies=[Depends(require_admin)])
+def admin_apprendre(payload: ApprendreRequest) -> dict:
+    """Apprend depuis le chat admin : /apprends, Q/R, Q/A, question -> réponse.
+
+    Chaque fiche est écrite en base locale puis dans Supabase.
+    """
+    if payload.lang not in SUPPORTED_LANGUAGES:
+        raise HTTPException(status_code=400, detail="Langue non supportée.")
+    fiches = apprentissage.fiches_depuis_commande(payload.texte)
+    if not fiches:
+        raise HTTPException(
+            status_code=400,
+            detail="Aucun couple question/réponse trouvé. Écris « Q: ta question » puis « R: ta réponse ».",
+        )
+    rapport = apprentissage.enregistrer(fiches, payload.lang, payload.source)
+    # Volontairement aucun rechargement du RAG ici : la fiche attend une validation.
+    return rapport
+
+
+@app.post("/api/admin/apprendre/fichier", dependencies=[Depends(require_admin)])
+async def admin_apprendre_fichier(
+    file: UploadFile = File(...),
+    lang: str = "fr",
+    source: str = "admin-fichier",
+) -> dict:
+    """Apprend depuis un JSON, un CSV, un PDF ou un texte envoyé par l'admin."""
+    if lang not in SUPPORTED_LANGUAGES:
+        raise HTTPException(status_code=400, detail="Langue non supportée.")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Fichier vide.")
+    if len(data) > LIMITE_FICHIER:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Fichier trop lourd ({len(data) // (1024 * 1024)} Mo). Maximum {LIMITE_FICHIER // (1024 * 1024)} Mo.",
+        )
+    accepte, genre, raison = files_kind.verifier(file.filename or "", file.content_type or "", data)
+    if not accepte:
+        raise HTTPException(status_code=400, detail=raison)
+    if genre not in ("json", "tableau", "pdf", "document"):
+        raise HTTPException(
+            status_code=400,
+            detail="Apprentissage possible depuis un JSON, un CSV, un PDF ou un fichier texte.",
+        )
+    fiches = apprentissage.fiches_depuis_fichier(file.filename or "", data)
+    if not fiches:
+        detail = "Aucune connaissance lisible dans ce fichier."
+        if genre == "pdf":
+            detail = "Ce PDF ne contient pas de texte (scan ou image) : envoie un PDF texte ou un JSON."
+        raise HTTPException(status_code=400, detail=detail)
+    rapport = apprentissage.enregistrer(fiches, lang, source[:40])
+    # Aucun rechargement ici non plus : la validation est un geste explicite.
+    return rapport
+
+
 STATUTS_COMMANDE = {
     "en_attente", "confirme", "en_cours", "livre", "annule", "rembourse",
     "paye", "cloture", "nouveau", "relance", "termine",
@@ -724,6 +807,48 @@ def _prix_valide(valeur: object) -> float:
 def public_catalogue() -> dict:
     """Offres et prix publics (aucune donnée client)."""
     return {"products": catalogue.products()}
+
+
+@app.get("/api/admin/apprendre/attente", dependencies=[Depends(require_admin)])
+def admin_apprendre_attente() -> dict:
+    """Les fiches proposées par l'admin, pas encore validées."""
+    try:
+        return {"fiches": apprentissage.en_attente()}
+    except supabase_log.SupabaseIndisponible:
+        raise HTTPException(status_code=503, detail="Supabase n'est pas configuré.")
+    except Exception:
+        logger.exception("Lecture des fiches en attente impossible")
+        raise HTTPException(status_code=503, detail="Supabase est injoignable.")
+
+
+@app.post("/api/admin/apprendre/{fiche_id}/valider", dependencies=[Depends(require_admin)])
+def admin_apprendre_valider(fiche_id: int) -> dict:
+    """Active la fiche, puis recharge le RAG tout de suite."""
+    try:
+        ok = apprentissage.valider(fiche_id)
+    except supabase_log.SupabaseIndisponible:
+        raise HTTPException(status_code=503, detail="Supabase n'est pas configuré.")
+    except Exception:
+        logger.exception("Validation d'une fiche apprise impossible")
+        raise HTTPException(status_code=503, detail="Supabase est injoignable.")
+    if not ok:
+        raise HTTPException(status_code=404, detail="Fiche introuvable ou non activée.")
+    rag_engine.reload_knowledge_base()
+    return {"ok": True, "id": fiche_id, "statut": "active",
+            "sections": rag_engine.stats()["sections"]}
+
+
+@app.post("/api/admin/apprendre/{fiche_id}/ignorer", dependencies=[Depends(require_admin)])
+def admin_apprendre_ignorer(fiche_id: int) -> dict:
+    """Supprime la fiche : elle ne sera jamais apprise."""
+    try:
+        apprentissage.ignorer(fiche_id)
+    except supabase_log.SupabaseIndisponible:
+        raise HTTPException(status_code=503, detail="Supabase n'est pas configuré.")
+    except Exception:
+        logger.exception("Suppression d'une fiche apprise impossible")
+        raise HTTPException(status_code=503, detail="Supabase est injoignable.")
+    return {"ok": True, "id": fiche_id, "supprimee": True}
 
 
 @app.get("/api/admin/orders", dependencies=[Depends(require_admin)])

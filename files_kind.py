@@ -1,6 +1,7 @@
-"""Reconnaître ce que le client envoie : image, PDF, tableau, document, audio, lien, code."""
+"""Reconnaître ce que le client envoie : image, PDF, tableau, document, JSON, audio, lien, code."""
 from __future__ import annotations
 
+import json
 import re
 
 IMAGES = ("image/",)
@@ -22,6 +23,8 @@ def classify(filename: str = "", content_type: str = "", text: str = "") -> str:
         return "video"
     if ctype == "application/pdf" or name.endswith(PDF):
         return "pdf"
+    if name.endswith(".json") or ctype == "application/json":
+        return "json"
     if "spreadsheet" in ctype or "excel" in ctype or name.endswith(SHEETS):
         return "tableau"
     if ctype.startswith("audio/") or name.endswith((".ogg", ".mp3", ".wav", ".m4a", ".webm")):
@@ -90,6 +93,7 @@ TYPES_AUTORISES: dict[str, tuple[str, ...]] = {
     "pdf": (".pdf",),
     "document": (".doc", ".docx", ".odt", ".txt", ".rtf"),
     "tableau": (".csv", ".xls", ".xlsx", ".ods"),
+    "json": (".json",),
     "audio": (".mp3", ".ogg", ".oga", ".wav", ".m4a", ".aac", ".opus", ".webm"),
     "video": (".mp4", ".mov", ".m4v", ".webm"),
 }
@@ -206,6 +210,13 @@ def verifier(filename: str = "", content_type: str = "", data: bytes = b"") -> t
         elif ext == ".doc":
             if reel not in ("office", "office_ancien"):
                 return False, "", "Le document n'est pas un fichier Word valide."
+    if genre == "json":
+        if not _est_texte(data or b""):
+            return False, "", "Le fichier JSON est illisible."
+        try:
+            json.loads((data or b"").decode("utf-8-sig", "ignore"))
+        except (ValueError, UnicodeDecodeError):
+            return False, "", "Le fichier n'est pas un JSON valide."
     if genre == "tableau":
         if ext == ".csv":
             if not _est_texte(data or b""):

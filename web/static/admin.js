@@ -152,11 +152,54 @@
           try {
             await api(`/api/admin/knowledge/${row.id}`, { method: "DELETE" });
             loadEntries();
+    loadAttente();
           } catch (error) {
             showStatus(error.message, false);
           }
         });
         list.appendChild(entry(row.title, `${(row.lang || "fr").toUpperCase()} · ${fmt(row.created_at)}`, row.content, del));
+      });
+    } catch (error) {
+      list.innerHTML = `<li>${error.message}</li>`;
+    }
+  }
+
+  async function loadAttente() {
+    const list = $("attente");
+    if (!list) return;
+    try {
+      const data = await api("/api/admin/apprendre/attente");
+      list.innerHTML = "";
+      if (!data.fiches.length) {
+        list.innerHTML = '<li class="muted">Aucune fiche en attente.</li>';
+        return;
+      }
+      data.fiches.forEach((row) => {
+        const actions = document.createElement("span");
+        const valider = document.createElement("button");
+        valider.className = "ok";
+        valider.textContent = "Valider";
+        const ignorer = document.createElement("button");
+        ignorer.className = "del";
+        ignorer.textContent = "Ignorer";
+        const envoyer = async (chemin, bouton) => {
+          valider.disabled = true;
+          ignorer.disabled = true;
+          try {
+            await api(`/api/admin/apprendre/${row.id}/${chemin}`, { method: "POST" });
+            showStatus(chemin === "valider" ? "Fiche activée, Aya la connaît maintenant." : "Fiche supprimée.", true);
+            loadAttente();
+          } catch (error) {
+            bouton.disabled = false;
+            valider.disabled = false;
+            ignorer.disabled = false;
+            showStatus(error.message, false);
+          }
+        };
+        valider.addEventListener("click", () => envoyer("valider", valider));
+        ignorer.addEventListener("click", () => envoyer("ignorer", ignorer));
+        actions.append(valider, ignorer);
+        list.appendChild(entry(row.question || "Sans question", `en attente · ${row.source || "admin"}`, row.reponse, actions));
       });
     } catch (error) {
       list.innerHTML = `<li>${error.message}</li>`;
