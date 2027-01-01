@@ -829,7 +829,7 @@ def admin_apprendre_valider(fiche_id: int) -> dict:
     except supabase_log.SupabaseIndisponible:
         raise HTTPException(status_code=503, detail="Supabase n'est pas configuré.")
     except Exception:
-        logger.exception("Validation impossible pour la fiche %s", fiche_id)
+        logger.exception("Validation d'une fiche apprise impossible")
         raise HTTPException(status_code=503, detail="Supabase est injoignable.")
     if not ok:
         raise HTTPException(status_code=404, detail="Fiche introuvable ou non activée.")
@@ -846,7 +846,7 @@ def admin_apprendre_ignorer(fiche_id: int) -> dict:
     except supabase_log.SupabaseIndisponible:
         raise HTTPException(status_code=503, detail="Supabase n'est pas configuré.")
     except Exception:
-        logger.exception("Suppression impossible pour la fiche %s", fiche_id)
+        logger.exception("Suppression d'une fiche apprise impossible")
         raise HTTPException(status_code=503, detail="Supabase est injoignable.")
     return {"ok": True, "id": fiche_id, "supprimee": True}
 
