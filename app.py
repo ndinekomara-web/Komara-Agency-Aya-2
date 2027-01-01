@@ -71,7 +71,28 @@ logger = logging.getLogger("aya.web")
 
 # La couche connaissance ne touche jamais la base directement : on lui branche ici
 # la lecture des fiches ajoutées depuis /admin.
-knowledge_source.set_loader(chat_store.knowledge_entries)
+# Le RAG ne voit que les fiches validées dans Supabase : une fiche en attente
+# n'influence jamais une réponse tant que personne ne l'a validée.
+def _fiches_pour_le_rag(lang: str | None = None) -> list[dict]:
+    """Ce que le RAG a le droit de lire.
+
+    Les fiches apprises ne comptent que si leur statut est « active ».
+    Les fiches saisies directement dans le panneau restent valables : c'est
+    l'admin qui les a écrites, sans passer par une proposition à valider.
+    """
+    fiches: list[dict] = []
+    try:
+        fiches.extend(supabase_log.connaissances_actives(lang))
+    except Exception:
+        logger.warning("Supabase injoignable : le RAG garde les fiches saisies à la main")
+    try:
+        fiches.extend(chat_store.knowledge_entries(lang))
+    except Exception:
+        logger.warning("Fiches saisies à la main illisibles")
+    return fiches
+
+
+knowledge_source.set_loader(_fiches_pour_le_rag)
 ANSWER_TIMEOUT = env_float("ANSWER_TIMEOUT", 25.0)
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -720,8 +741,7 @@ def admin_apprendre(payload: ApprendreRequest) -> dict:
             detail="Aucun couple question/réponse trouvé. Écris « Q: ta question » puis « R: ta réponse ».",
         )
     rapport = apprentissage.enregistrer(fiches, payload.lang, payload.source)
-    if rapport["ajoutees"]:
-        rag_engine.reload_knowledge_base()
+    # Volontairement aucun rechargement du RAG ici : la fiche attend une validation.
     return rapport
 
 
@@ -757,8 +777,7 @@ async def admin_apprendre_fichier(
             detail = "Ce PDF ne contient pas de texte (scan ou image) : envoie un PDF texte ou un JSON."
         raise HTTPException(status_code=400, detail=detail)
     rapport = apprentissage.enregistrer(fiches, lang, source[:40])
-    if rapport["ajoutees"]:
-        rag_engine.reload_knowledge_base()
+    # Aucun rechargement ici non plus : la validation est un geste explicite.
     return rapport
 
 
@@ -788,6 +807,48 @@ def _prix_valide(valeur: object) -> float:
 def public_catalogue() -> dict:
     """Offres et prix publics (aucune donnée client)."""
     return {"products": catalogue.products()}
+
+
+@app.get("/api/admin/apprendre/attente", dependencies=[Depends(require_admin)])
+def admin_apprendre_attente() -> dict:
+    """Les fiches proposées par l'admin, pas encore validées."""
+    try:
+        return {"fiches": apprentissage.en_attente()}
+    except supabase_log.SupabaseIndisponible:
+        raise HTTPException(status_code=503, detail="Supabase n'est pas configuré.")
+    except Exception:
+        logger.exception("Lecture des fiches en attente impossible")
+        raise HTTPException(status_code=503, detail="Supabase est injoignable.")
+
+
+@app.post("/api/admin/apprendre/{fiche_id}/valider", dependencies=[Depends(require_admin)])
+def admin_apprendre_valider(fiche_id: int) -> dict:
+    """Active la fiche, puis recharge le RAG tout de suite."""
+    try:
+        ok = apprentissage.valider(fiche_id)
+    except supabase_log.SupabaseIndisponible:
+        raise HTTPException(status_code=503, detail="Supabase n'est pas configuré.")
+    except Exception:
+        logger.exception("Validation impossible pour la fiche %s", fiche_id)
+        raise HTTPException(status_code=503, detail="Supabase est injoignable.")
+    if not ok:
+        raise HTTPException(status_code=404, detail="Fiche introuvable ou non activée.")
+    rag_engine.reload_knowledge_base()
+    return {"ok": True, "id": fiche_id, "statut": "active",
+            "sections": rag_engine.stats()["sections"]}
+
+
+@app.post("/api/admin/apprendre/{fiche_id}/ignorer", dependencies=[Depends(require_admin)])
+def admin_apprendre_ignorer(fiche_id: int) -> dict:
+    """Supprime la fiche : elle ne sera jamais apprise."""
+    try:
+        apprentissage.ignorer(fiche_id)
+    except supabase_log.SupabaseIndisponible:
+        raise HTTPException(status_code=503, detail="Supabase n'est pas configuré.")
+    except Exception:
+        logger.exception("Suppression impossible pour la fiche %s", fiche_id)
+        raise HTTPException(status_code=503, detail="Supabase est injoignable.")
+    return {"ok": True, "id": fiche_id, "supprimee": True}
 
 
 @app.get("/api/admin/orders", dependencies=[Depends(require_admin)])

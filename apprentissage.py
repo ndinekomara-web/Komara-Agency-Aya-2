@@ -12,12 +12,12 @@ from __future__ import annotations
 import csv
 import io
 import json
+import unicodedata
 import logging
 import re
 import zlib
 from typing import Any
 
-import chat_store
 import supabase_log
 
 logger = logging.getLogger("komara.apprentissage")
@@ -82,7 +82,10 @@ def fiches_depuis_texte(texte: str) -> list[dict[str, str]]:
     Sans marqueur, un bloc de deux lignes ou plus devient une fiche
     (première ligne = question, le reste = réponse).
     """
-    lignes = [l.strip() for l in str(texte or "").splitlines()]
+    brut = str(texte or "")
+    # « /apprends » est une commande : on l'enlève avant de lire les paires.
+    brut = re.sub(r"^\s*/apprends\b[\s:]*", "", brut, flags=re.I)
+    lignes = [l.strip() for l in brut.splitlines()]
     fiches: list[dict[str, str]] = []
     question = ""
     bloc: list[str] = []
@@ -165,6 +168,10 @@ def _fiche_depuis_objet(objet: Any) -> dict[str, str] | None:
 
 def fiches_depuis_json(donnees: Any) -> list[dict[str, str]]:
     """Liste d'objets, objet unique, ou objet qui contient la liste."""
+    if isinstance(donnees, (bytes, bytearray)):
+        donnees = json.loads(bytes(donnees).decode("utf-8-sig", "ignore") or "null")
+    elif isinstance(donnees, str):
+        donnees = json.loads(donnees)
     if isinstance(donnees, list):
         fiches = [f for f in (_fiche_depuis_objet(o) for o in donnees) if f]
         return _dedoublonner(fiches)[:MAX_FICHES]
@@ -324,36 +331,108 @@ def fiches_depuis_fichier(nom: str, donnees: bytes) -> list[dict[str, str]]:
 
 
 # --------------------------------------------------------------------------- écriture
+def normaliser(texte: str) -> str:
+    """Forme comparable : casse, accents, ponctuation et espaces ignorés."""
+    brut = unicodedata.normalize("NFKD", str(texte or ""))
+    sans_accent = "".join(c for c in brut if not unicodedata.combining(c))
+    minuscule = sans_accent.lower()
+    lettres = re.sub(r"[^a-z0-9 ]+", " ", minuscule)
+    return " ".join(lettres.split())
+
+
+def _doublon(question: str, reponse: str, connues: set[tuple[str, str]],
+             questions: set[str]) -> str:
+    """Rend le motif du refus, ou une chaîne vide si la fiche est nouvelle."""
+    q, r = normaliser(question), normaliser(reponse)
+    if (q, r) in connues:
+        return "doublon_exact"
+    if q in questions:
+        return "question_deja_connue"
+    return ""
+
+
 def enregistrer(fiches: list[dict[str, str]], lang: str = "fr", source: str = "admin") -> dict[str, Any]:
-    """Écrit chaque fiche en local puis dans Supabase, et rend un compte clair."""
+    """Écrit chaque fiche dans Supabase au statut « en_attente », et rien en local.
+
+    Aucune fiche n'entre dans le RAG ici : il faut une validation explicite.
+    Chaque écriture est relue pour confirmer, et aucun doublon n'est accepté.
+    """
     rapport: dict[str, Any] = {
         "recues": len(fiches),
-        "ajoutees": 0,
+        "ecrites": 0,
+        "doublons": 0,
         "ignorees": 0,
-        "supabase": 0,
         "erreurs": [],
+        "statut": "en_attente",
         "source": source,
     }
+    try:
+        connues = supabase_log.toutes_connaissances()
+    except Exception:
+        logger.warning("Supabase injoignable avant apprentissage", exc_info=True)
+        rapport["erreurs"].append("supabase_indisponible")
+        return rapport
+
+    deja = {(normaliser(f.get("question", "")), normaliser(f.get("reponse", ""))) for f in connues}
+    questions = {normaliser(f.get("question", "")) for f in connues}
+    lot: set[str] = set()
+
     for f in fiches[:MAX_FICHES]:
-        titre = _propre(f.get("question"))[:LONG_TITRE]
-        contenu = _propre(f.get("reponse"))[:LONG_CONTENU]
-        if len(titre) < 3 or len(contenu) < 5:
+        question = _propre(f.get("question"))[:LONG_TITRE]
+        reponse = _propre(f.get("reponse"))[:LONG_CONTENU]
+        if len(question) < 3 or len(reponse) < 5:
             rapport["ignorees"] += 1
             continue
-        try:
-            chat_store.add_knowledge(lang, titre, contenu)
-            rapport["ajoutees"] += 1
-        except Exception:                                # la base locale ne bloque pas la trace
-            logger.exception("Fiche non enregistrée en base locale")
-            rapport["erreurs"].append("base_locale_indisponible")
+        if normaliser(question) in lot:
+            rapport["doublons"] += 1
+            if "doublon_dans_le_lot" not in rapport["erreurs"]:
+                rapport["erreurs"].append("doublon_dans_le_lot")
+            continue
+        motif = _doublon(question, reponse, deja, questions)
+        if motif:
+            rapport["doublons"] += 1
+            if motif not in rapport["erreurs"]:
+                rapport["erreurs"].append(motif)
             continue
         try:
-            if supabase_log.enregistrer_connaissance(titre, contenu, source):
-                rapport["supabase"] += 1
-            else:
-                rapport["erreurs"].append("supabase_indisponible_fiche_gardee_en_local")
-        except Exception:                                # le détail reste dans les logs serveur
-            logger.exception("Fiche non enregistrée dans Supabase")
-            rapport["erreurs"].append("supabase_indisponible_fiche_gardee_en_local")
-    rapport["erreurs"] = sorted(set(rapport["erreurs"]))[:5]
+            ligne = supabase_log.poster_connaissance_verifiee(question, reponse, source, "en_attente")
+        except supabase_log.ColonneAbsente as manquante:
+            logger.warning("Colonne %s absente de la table connaissances", manquante.colonne)
+            if "colonne_statut_absente" not in rapport["erreurs"]:
+                rapport["erreurs"].append("colonne_statut_absente")
+            break
+        except Exception:
+            logger.warning("Écriture Supabase refusée", exc_info=True)
+            if "supabase_indisponible" not in rapport["erreurs"]:
+                rapport["erreurs"].append("supabase_indisponible")
+            break
+        if not ligne or not ligne.get("id"):
+            rapport["ignorees"] += 1
+            if "verification_echouee" not in rapport["erreurs"]:
+                rapport["erreurs"].append("verification_echouee")
+            continue
+        if ligne.get("statut") != "en_attente":
+            if "statut_non_applique" not in rapport["erreurs"]:
+                rapport["erreurs"].append("statut_non_applique")
+        rapport["ecrites"] += 1
+        lot.add(normaliser(question))
+        deja.add((normaliser(question), normaliser(reponse)))
+        questions.add(normaliser(question))
     return rapport
+
+
+def valider(id_ligne: Any) -> bool:
+    """Active la fiche dans Supabase ; le RAG est rechargé par l'appelant."""
+    return supabase_log.activer_connaissance(id_ligne)
+
+
+def ignorer(id_ligne: Any) -> bool:
+    """Supprime la fiche : elle ne sera jamais apprise."""
+    return supabase_log.supprimer_connaissance(id_ligne)
+
+
+def en_attente(limite: int = 200) -> list[dict[str, Any]]:
+    """Les fiches proposées, pas encore validées."""
+    return supabase_log.connaissances_par_statut("en_attente", limite=limite)
+
+

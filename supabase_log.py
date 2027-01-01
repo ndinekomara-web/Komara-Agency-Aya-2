@@ -179,3 +179,102 @@ def enregistrer_connaissance(question: str, reponse: str, source: str = "aya") -
         "reponse": str(reponse)[:4000],
         "source": str(source)[:40],
     })
+
+
+# ---------------------------------------------------------------------------
+# Connaissances apprises depuis l'admin : écriture vérifiée et statut
+# ---------------------------------------------------------------------------
+class SupabaseIndisponible(RuntimeError):
+    """Supabase n'est pas configuré : on refuse d'écrire plutôt que de mentir."""
+
+
+class ColonneAbsente(RuntimeError):
+    """La table connaissances n'a pas encore la colonne demandée (statut)."""
+
+    def __init__(self, colonne: str) -> None:
+        super().__init__(colonne)
+        self.colonne = colonne
+
+
+def _appel(table: str, methode: str = "POST", corps: Any = None, params: str = "",
+           representation: bool = False) -> Any:
+    """Un appel REST synchrone, avec la réponse complète quand on la demande."""
+    if not disponible():
+        raise SupabaseIndisponible("SUPABASE_URL ou SUPABASE_KEY absente")
+    entetes = {
+        "apikey": _cle(),
+        "Authorization": f"Bearer {_cle()}",
+        "Content-Type": "application/json",
+    }
+    if representation:
+        entetes["Prefer"] = "return=representation"
+    donnees = json.dumps(corps, ensure_ascii=False).encode("utf-8") if corps is not None else None
+    url = f"{_url()}/rest/v1/{table}"
+    if params:
+        url = f"{url}?{params}"
+    requete = urllib.request.Request(url, data=donnees, method=methode, headers=entetes)
+    try:
+        with urllib.request.urlopen(requete, timeout=_TIMEOUT_S) as reponse:
+            brut = reponse.read().decode("utf-8", "ignore")
+    except urllib.error.HTTPError as erreur:
+        corps_erreur = erreur.read().decode("utf-8", "ignore")
+        manquante = _colonne_manquante(corps_erreur)
+        if manquante:
+            raise ColonneAbsente(manquante) from erreur
+        raise
+    return json.loads(brut) if brut.strip() else None
+
+
+def poster_connaissance_verifiee(question: str, reponse: str, source: str = "admin",
+                                 statut: str = "en_attente") -> dict[str, Any]:
+    """Insère une fiche et relit la ligne renvoyée par Supabase.
+
+    Lève SupabaseIndisponible ou ColonneAbsente : l'appelant décide du message.
+    """
+    ligne = {
+        "question": str(question)[:1000],
+        "reponse": str(reponse)[:4000],
+        "source": str(source)[:40],
+        "statut": statut,
+    }
+    retour = _appel(_table_connaissances(), "POST", ligne, representation=True)
+    if not isinstance(retour, list) or not retour:
+        return {}
+    return retour[0]
+
+
+def toutes_connaissances(limite: int = 2000) -> list[dict[str, Any]]:
+    """Toutes les fiches, en attente comme actives : sert au contrôle de doublon."""
+    retour = _appel(_table_connaissances(), "GET",
+                    params=f"select=id,question,reponse,statut&order=id.desc&limit={int(limite)}")
+    return retour if isinstance(retour, list) else []
+
+
+def connaissances_par_statut(statut: str, limite: int = 200) -> list[dict[str, Any]]:
+    retour = _appel(_table_connaissances(), "GET",
+                    params=f"select=id,question,reponse,statut,source&statut=eq.{statut}"
+                           f"&order=id.desc&limit={int(limite)}")
+    return retour if isinstance(retour, list) else []
+
+
+def connaissances_actives(lang: str | None = None) -> list[dict[str, Any]]:
+    """Les fiches validées, au format attendu par le RAG (title, content, lang)."""
+    actives = connaissances_par_statut("active", limite=2000)
+    return [
+        {"id": f.get("id"), "title": f.get("question") or "", "content": f.get("reponse") or "",
+         "lang": lang or "fr", "created_at": f.get("id")}
+        for f in actives
+        if (f.get("question") or "").strip() and (f.get("reponse") or "").strip()
+    ]
+
+
+def activer_connaissance(id_ligne: Any) -> bool:
+    """Passe la fiche à active et vérifie que Supabase l'a bien enregistré."""
+    retour = _appel(_table_connaissances(), "PATCH", {"statut": "active"},
+                    params=f"id=eq.{int(id_ligne)}", representation=True)
+    return isinstance(retour, list) and bool(retour) and retour[0].get("statut") == "active"
+
+
+def supprimer_connaissance(id_ligne: Any) -> bool:
+    _appel(_table_connaissances(), "DELETE", params=f"id=eq.{int(id_ligne)}")
+    return True

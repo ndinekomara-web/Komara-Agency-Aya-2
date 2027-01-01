@@ -1,3 +1,14 @@
+## [1.2.7] - 2027-01-01
+
+### Apprentissage admin : statut, écriture vérifiée, anti-doublon, validation
+
+- Supabase est le seul dépôt : plus aucune copie SQLite, insertion puis relecture de la ligne renvoyée.
+- Chaque fiche naît `en_attente` ; le RAG ne charge que les fiches `active`.
+- `GET /api/admin/apprendre/attente`, `POST /api/admin/apprendre/{id}/valider` (active et recharge le RAG tout de suite), `POST /api/admin/apprendre/{id}/ignorer` (supprime).
+- Anti-doublon avant écriture sur texte normalisé (casse, accents, ponctuation, espaces) : motifs `doublon_exact`, `question_deja_connue`, `doublon_dans_le_lot`.
+- Panneau `/admin` : carte « Fiches apprises en attente » avec boutons Valider et Ignorer.
+- Erreurs renvoyées en codes : `supabase_indisponible`, `colonne_statut_absente`, `verification_echouee`, `statut_non_applique`.
+
 # Journal des versions
 
 Toutes les évolutions notables d'Aya sont consignées ici.
